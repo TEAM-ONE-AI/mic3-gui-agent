@@ -172,7 +172,7 @@ class ScopeController:
                 "beam": [r"column\s*valve", r"col\.?\s*valve", r"open/close", r"\bvalve\b", r"beam\s*on", r"beam\s*settings"],
                 "camera": [r"\bacquire\b", r"screen\s*down", r"screen\s*up", r"camera\s*view", r"exposure", r"binning"],
                 "mag": [r"magnif", r"\+\s*mag", r"-\s*mag", r"\bsa\b.*\bmh\b"],
-                "focus": [r"\bdefocus\b", r"obj\s*focus", r"eucentric\s*focus", r"std\s*focus", r"^focus$"],
+                "focus": [r"\bdefocus\b", r"obj\s*focus", r"eucentric\s*focus", r"std\s*focus", r"\bcoarse\b"],
                 "illum": [r"illum", r"c2\s*\(beam", r"bright", r"intens", r"spot\s*size", r"condens", r"^probe$"],
                 "stage": [r"\bstage\b", r"goniometer", r"tilt\s*x", r"stage\s*neutral"],
             },
@@ -1378,12 +1378,13 @@ class ScopeController:
             "tem_focus",
             ["f_up", "f_dn"],
             (
-                "In the TEM Focus / OBJ FOCUS panel, locate: "
+                "In the TEM Objective Focus / OBJ FOCUS / Defocus panel (which shows a numeric defocus readout like '0 nm' or '+2000 nm' and Fine/Coarse step buttons), locate: "
                 "'f_up' (focus increase button: '+ Focus', '▲', '>', or '+'), "
                 "'f_dn' (focus decrease button: '- Focus', '▼', '<', or '-'), "
                 "'readout' (center of the numeric defocus text like '0 nm' or '+2.00 µm' inside the Focus panel), "
                 "and if present: 'coarse' ('Coarse'/'COARSE' step button) and 'fine' ('Fine'/'FINE' step button). "
-                "If the Focus panel is not visible, return status='open_panel'."
+                "CRITICAL: NEVER pick the STEM 'Scan Control' -> 'Focus' / 'Fast' scan buttons! "
+                "If the Objective Focus / Defocus panel is not visible, return status='open_panel'."
             ),
             "focus",
         )
