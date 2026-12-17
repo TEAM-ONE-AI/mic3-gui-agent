@@ -943,52 +943,57 @@ class ScopeController:
             screen.wait(1.2)
             return True
 
-        # Fallback: directional arrow buttons in Stage / Goniometer panel (calibrated step size & sign)
-        arrows = self._locate_group(
-            screen,
-            info,
-            "tem_stage_arrows",
-            ["left", "right", "up", "down"],
-            (
-                "In the TEM Stage / Goniometer panel, locate the four outer X/Y stage movement arrow buttons "
-                "(the cross/diamond of 4 arrows near the top of the Stage panel — CRITICAL: do NOT pick the center home/neutral dot button, "
-                "do NOT pick 'Stage Neutral', and do NOT pick the Z or Tilt arrows below!): "
-                "'left' (◀), 'right' (▶), 'up' (▲), 'down' (▼)."
-            ),
-            "stage",
-            max_rounds=3,
+        # Fallback: directional arrow buttons in Stage / Goniometer panel (calibrated step size & sign, with 1 retry if wrong pad)
+        arrows_desc = (
+            "In the TEM Stage / Goniometer / CompuStage panel (which shows X/Y position in µm or nm), locate the four outer X/Y stage movement arrow buttons "
+            "(the cross/diamond of 4 arrows near the top of the Stage panel — CRITICAL: NEVER pick 'Beam shift' / 'Direct Alignments' / 'Apertures' / 'Stigmator' arrow pads, "
+            "do NOT pick the center home/neutral dot button, and do NOT pick Z or Tilt arrows!): "
+            "'left' (◀), 'right' (▶), 'up' (▲), 'down' (▼). "
+            "If the Stage / Goniometer panel is not visible on screen, return status='open_panel'."
         )
-        if not arrows:
-            return False
-
         pos = self.read_stage_um(screen, info)
         if pos is None:
             return False
         cx, cy = pos
 
-        # Calibrate X arrow direction & step with 1 click on 'right' (fallback 'left')
         x_pos_key, x_neg_key, x_step = "right", "left", 0.1
-        if abs(target_x_um - cx) >= 0.08:
-            screen.click(arrows["right"][0], arrows["right"][1])
-            screen.wait(0.6)
-            p1 = self.read_stage_um(screen, info)
-            if p1 is not None and abs(p1[0] - cx) > 0.01:
-                if p1[0] < cx:
-                    x_pos_key, x_neg_key = "left", "right"
-                x_step = abs(p1[0] - cx)
-                cx, cy = p1
-            else:
-                screen.click(arrows["left"][0], arrows["left"][1])
+        y_pos_key, y_neg_key, y_step = "up", "down", 0.1
+        arrows: dict[str, tuple[float, float]] = {}
+        for cal_try in range(2):
+            arrows = self._locate_group(screen, info, "tem_stage_arrows", ["left", "right", "up", "down"], arrows_desc, "stage", max_rounds=3)
+            if not arrows:
+                return False
+            x_moved = False
+            if abs(target_x_um - cx) >= 0.08:
+                screen.click(arrows["right"][0], arrows["right"][1])
                 screen.wait(0.6)
-                p1b = self.read_stage_um(screen, info)
-                if p1b is not None and abs(p1b[0] - cx) > 0.01:
-                    if p1b[0] > cx:
+                p1 = self.read_stage_um(screen, info)
+                if p1 is not None and abs(p1[0] - cx) > 0.01:
+                    if p1[0] < cx:
                         x_pos_key, x_neg_key = "left", "right"
-                    x_step = abs(p1b[0] - cx)
-                    cx, cy = p1b
+                    x_step = abs(p1[0] - cx)
+                    cx, cy = p1
+                    x_moved = True
+                else:
+                    screen.click(arrows["left"][0], arrows["left"][1])
+                    screen.wait(0.6)
+                    p1b = self.read_stage_um(screen, info)
+                    if p1b is not None and abs(p1b[0] - cx) > 0.01:
+                        if p1b[0] > cx:
+                            x_pos_key, x_neg_key = "left", "right"
+                        x_step = abs(p1b[0] - cx)
+                        cx, cy = p1b
+                        x_moved = True
+            else:
+                x_moved = True
+
+            if x_moved or cal_try == 1:
+                break
+            # Clicking both right & left didn't move stage -> wrong arrow pad (e.g. Beam shift / Apertures); reveal Stage & retry!
+            invalidate_controls(screen)
+            self._reveal_panel(screen, info, "stage")
 
         # Calibrate Y arrow direction & step with 1 click on 'up' (fallback 'down')
-        y_pos_key, y_neg_key, y_step = "up", "down", 0.1
         if abs(target_y_um - cy) >= 0.08:
             screen.click(arrows["up"][0], arrows["up"][1])
             screen.wait(0.6)
@@ -1144,25 +1149,22 @@ class ScopeController:
         if abs(cur / target_mag - 1.0) <= tol_frac:
             return
 
-        pts = self._locate_group(
-            screen,
-            info,
-            "tem_mag",
-            ["mag_up", "mag_dn"],
-            (
-                "In the TEM Magnification panel, locate: "
-                "'mag_up' (increase magnification button, e.g. '+ Mag', 'Mag +', '▲', '>'), "
-                "'mag_dn' (decrease magnification button, e.g. '- Mag', 'Mag -', '▼', '<'), "
-                "and optionally 'mh' (the 'Mh' high-mag mode preset button if shown) and 'sa' (the 'SA' button if shown)."
-            ),
-            "mag",
+        mag_desc = (
+            "In the TEM Magnification panel (which also has mode buttons like 'LM / Mi / SA / Mh' or 'Low Mag / High Mag' — "
+            "CRITICAL: NEVER pick the STEM 'Scan Control' -> 'Mag' [-] [+] buttons!), locate: "
+            "'mag_up' (increase TEM magnification button: '+ Mag', 'Mag +', '▲', '>'), "
+            "'mag_dn' (decrease TEM magnification button: '- Mag', 'Mag -', '▼', '<'), "
+            "and optionally 'mh' (the 'Mh' or 'High Mag' mode button if shown) and 'sa' (the 'SA' button if shown). "
+            "If the TEM Magnification panel is not visible (only STEM Scan Control is shown), return status='open_panel'."
         )
+        pts = self._locate_group(screen, info, "tem_mag", ["mag_up", "mag_dn"], mag_desc, "mag")
         if not pts:
             return
 
-        # Step closed-loop toward target_mag (max 2 clicks per check so we never overshoot!)
+        # Step closed-loop toward target_mag with self-verification on stall & overshoot rollback
         mh_clicked = False
-        for _ in range(36):
+        relocated = False
+        for step_i in range(36):
             cur = self.read_mag(screen, info)
             if cur is None:
                 break
@@ -1171,27 +1173,49 @@ class ScopeController:
                 return
             n_est = max(1, int(round(abs(math.log(target_mag / cur)) / math.log(1.27))))
             key = "mag_up" if cur < target_mag else "mag_dn"
-            n_clicks = 1 if n_est <= 2 else min(2, n_est - 1)
+            # Step 1 click at a time whenever within ~2x of target so we can never overshoot past tolerance
+            n_clicks = 1 if (n_est <= 3 or step_i == 0) else min(2, n_est - 1)
             for _ in range(n_clicks):
                 screen.click(pts[key][0], pts[key][1])
                 screen.wait(0.28)
-            screen.wait(0.40)
+            screen.wait(0.42)
             nxt = self.read_mag(screen, info)
             if nxt is None:
                 break
             new_err = abs(math.log(nxt / target_mag))
-            if n_clicks == 1 and new_err > err + 0.015:
+            if new_err > err + 0.015:
                 rev = "mag_dn" if key == "mag_up" else "mag_up"
                 screen.click(pts[rev][0], pts[rev][1])
                 screen.wait(0.35)
                 return
             if abs(nxt - cur) < 1e-6:
-                # If capped at SA/Mh boundary (e.g. 190 kx -> 320 kx), click Mh preset button if available!
-                if cur < target_mag and "mh" in pts and not mh_clicked:
+                # If capped at SA/Mh boundary (e.g. 190 kx -> 320 kx), click Mh / High Mag preset button!
+                if cur < target_mag and cur >= 150_000.0 and not mh_clicked:
                     mh_clicked = True
-                    screen.click(pts["mh"][0], pts["mh"][1])
-                    screen.wait(0.5)
-                    continue
+                    if "mh" in pts:
+                        screen.click(pts["mh"][0], pts["mh"][1])
+                        screen.wait(0.55)
+                        continue
+                    clicked_mh = self.locate_and_click(
+                        screen,
+                        info,
+                        "tem_mag_mh",
+                        [r"^mh$", r"high\s*mag"],
+                        "In the TEM Magnification panel, click the 'Mh' or 'High Mag' mode button to unlock >190 kx magnifications.",
+                        "mag",
+                        wait_after=0.55,
+                        use_cache=False,
+                    )
+                    if clicked_mh:
+                        continue
+                # If first click produced zero change (e.g. accidentally clicked STEM Scan Control Mag), reveal TEM Mag & retry!
+                if not relocated:
+                    relocated = True
+                    invalidate_controls(screen)
+                    self._reveal_panel(screen, info, "mag")
+                    pts = self._locate_group(screen, info, "tem_mag", ["mag_up", "mag_dn"], mag_desc, "mag")
+                    if pts:
+                        continue
                 break
 
     def _sem_set_mag(self, screen, info: dict[str, Any], target_mag: float) -> None:
@@ -1216,17 +1240,15 @@ class ScopeController:
             new_mag = self.read_mag(screen, info)
             if new_mag is not None and abs(new_mag / target_int - 1.0) < 0.08:
                 return
-        # Fallback: step buttons
-        pts = self._locate_group(
-            screen,
-            info,
-            "sem_mag_step",
-            ["mag_up", "mag_dn"],
-            "In SEM Magnification panel or right toolbar, locate 'mag_up' (Mag+ / Mag x2 / ▲) and 'mag_dn' (Mag- / Mag /2 / ▼).",
-            "mag",
+        # Fallback: step buttons (prefer always-visible toolbar 'Mag+' / 'Mag-' right next to live SEM canvas!)
+        step_desc = (
+            "Locate the SEM magnification step buttons 'mag_up' ('Mag+' / 'Mag x2' / '+') and 'mag_dn' ('Mag-' / 'Mag /2' / '-') — "
+            "check the top/side toolbar directly next to the live SEM image FIRST, or the Magnification panel."
         )
+        pts = self._locate_group(screen, info, "sem_mag_step", ["mag_up", "mag_dn"], step_desc, "mag")
         if not pts:
             return
+        relocated = False
         for _ in range(15):
             cur = self.read_mag(screen, info)
             if cur is None:
@@ -1239,6 +1261,14 @@ class ScopeController:
             screen.wait(0.9)
             nxt = self.read_mag(screen, info)
             if nxt is None:
+                return
+            if abs(nxt - cur) < 1e-6:
+                if not relocated:
+                    relocated = True
+                    invalidate_controls(screen)
+                    pts = self._locate_group(screen, info, "sem_mag_step", ["mag_up", "mag_dn"], step_desc, "mag")
+                    if pts:
+                        continue
                 return
             if abs(math.log(nxt / target_int)) > err + 0.02:
                 # Overshot (e.g. Mag x2 jumped from 4x to 8x when target was 5x): step back once and stop!
@@ -1782,19 +1812,26 @@ class ScopeController:
             crop, _ = self._get_live_crop(screen, info)
             return cur_f, compute_focus_metrics(crop)
 
-        # Dual-mode TEM autofocus physics (verified empirically across JEOL, Hitachi, Zeiss, TFS):
-        # - Green Phosphor Screen (SMARTCAM NATURAL, is_tem_phosphor_screen=True): unstretched raw intensity;
-        #   Fresnel phase-contrast fringes vanish at Gaussian focus (df=0 nm) -> MINIMIZE Weber contrast (std / mean).
-        # - Grayscale Auto-Stretched Camera (CETA SEARCH, is_tem_phosphor_screen=False): histogram auto-gain expands
-        #   uniform film & sharp edges when defocused Fresnel spikes vanish at df=0 nm -> MAXIMIZE Tenengrad sharpness (~2.2x peak!).
+        # Dual-regime TEM autofocus physics (verified empirically across JEOL, Hitachi, Zeiss, TFS, and beam x0.5/x2.0):
+        # - Regime A (Auto-gain-stretched mid-gray CETA camera: non-phosphor, mean < 175, std > 14):
+        #   Histogram auto-gain expands uniform carbon & sharp edges when defocused Fresnel outliers vanish at df=0 nm
+        #   -> MAXIMIZE Tenengrad sharpness (~2.2x sharp peak right at df=0 nm!).
+        # - Regime B (Unstretched green phosphor SMARTCAM OR bright-beam CETA: phosphor OR mean >= 175 / std <= 14):
+        #   Fresnel phase-contrast fringes vanish at Gaussian focus (df=0 nm)
+        #   -> MINIMIZE Weber relative contrast (std / mean) on phosphor, or Tenengrad on bright-beam CETA (5.4x valley!).
         crop_check, _ = self._get_live_crop(screen, info)
+        m_check = compute_focus_metrics(crop_check)
         phosphor_mode = is_tem_phosphor_screen(crop_check)
+        auto_stretched_camera = (not phosphor_mode) and (m_check["mean"] < 175.0) and (m_check["std"] > 14.0)
+        bright_ceta_mode = (not phosphor_mode) and (not auto_stretched_camera)
 
         def focus_score(m: dict[str, float]) -> float:
             # Always MAXIMIZE focus_score!
-            if phosphor_mode:
-                return -(m["std"] / max(1.0, m["mean"]))
-            return m["tenengrad"]
+            if auto_stretched_camera:
+                return m["tenengrad"]
+            if bright_ceta_mode:
+                return -m["tenengrad"]
+            return -(m["std"] / max(1.0, m["mean"]))
 
         raw_samples: list[tuple[float, dict[str, float]]] = []
         for off in (0.0, -600.0, -1200.0, -1800.0, -2400.0, -3000.0):
