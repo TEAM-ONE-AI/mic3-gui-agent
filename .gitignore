@@ -23,3 +23,5 @@ mlruns/
 *.npz
 .DS_Store
 *.egg-info/
+
+/gui_agent_runs/

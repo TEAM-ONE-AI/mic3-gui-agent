@@ -12,6 +12,10 @@ dependencies = [
   "numpy>=1.26",
   "scipy>=1.11",
   "matplotlib>=3.8",
+  "anthropic",
+  "rapidocr-onnxruntime",
+  "opencv-python",
+  "pillow>=10",
 ]
 
 [project.optional-dependencies]
@@ -21,3 +25,6 @@ dev = [
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

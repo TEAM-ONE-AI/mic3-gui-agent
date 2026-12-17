@@ -1,18 +1,15 @@
-BACKEND ?= local
-PY ?= uv run python
-export MLFLOW_EXPERIMENT_NAME ?= mic3-gui-agent
-export MLFLOW_TRACKING_URI ?= http://127.0.0.1:5000
+LEVEL ?= 1
+SEED ?= 2026
+AGENT ?= my_agent.py
+OUT ?= runs/level$(LEVEL)-$(SEED)
+.PHONY: setup test eval
 
-.PHONY: test eval run sync-reqs
+setup:
+	bash scripts/setup.sh
 
 test:
-	uv run pytest -q
+	.venv/bin/pytest -q
 
 eval:
-	$(PY) -m mic3.evals.run --output results/eval_summary.json
-
-run:
-	@echo "Dispatching gui-agent with BACKEND=$(BACKEND) MLFLOW_EXPERIMENT_NAME=$(MLFLOW_EXPERIMENT_NAME)"
-
-sync-reqs:
-	uv export --no-hashes --no-dev -o requirements.txt
+	@mkdir -p "$(OUT)"
+	. scripts/env.sh && .venv/bin/python -m mlm3.gui_agent "$(AGENT)" --level $(LEVEL) --layout random --seed $(SEED) --out "$(OUT)"
