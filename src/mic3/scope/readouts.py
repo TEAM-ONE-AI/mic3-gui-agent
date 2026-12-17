@@ -255,6 +255,40 @@ def read_focus_nm_in_region(rgb: np.ndarray, center_xy: tuple[float, float], hal
     return None
 
 
+def read_stage_um_in_region(rgb: np.ndarray, center_xy: tuple[float, float], half_w: int = 210, half_h: int = 34) -> tuple[float, float] | None:
+    """High-accuracy upscaled OCR crop for dark-theme TEM Stage X/Y readouts (e.g. 'x 413.2 nm y -402.4 nm')."""
+    import cv2
+
+    h, w = rgb.shape[:2]
+    cx, cy = int(round(center_xy[0])), int(round(center_xy[1]))
+    x0, y0 = max(0, cx - half_w), max(0, cy - half_h)
+    x1, y1 = min(w, cx + half_w), min(h, cy + half_h)
+    if x1 - x0 < 24 or y1 - y0 < 12:
+        return None
+    crop = rgb[y0:y1, x0:x1]
+    up = cv2.resize(crop, None, fx=3.0, fy=3.0, interpolation=cv2.INTER_CUBIC)
+    up_pad = cv2.copyMakeBorder(up, 18, 18, 18, 18, cv2.BORDER_REPLICATE)
+    for img_try in (up_pad, 255 - up_pad):
+        sp_list = run_ocr(img_try, min_score=0.18)
+        if not sp_list:
+            continue
+        res = parse_stage_um_from_spans(sp_list, "TEM")
+        if res is not None:
+            return res
+        # Join horizontally split spans on the same row (e.g. 'X 413.2' + 'nm y -402.4 nm')
+        sp_sorted = sorted(sp_list, key=lambda s: (round(s.cy / 30.0), s.bbox[0]))
+        joined = " ".join(s.text for s in sp_sorted)
+        joined = joined.replace("\u2212", "-").replace("\u2013", "-").replace("\u2014", "-")
+        ms = re.findall(r"([+-]?\d+(?:\.\d+)?)\s*(nm|µm|μm|um)", joined, flags=re.IGNORECASE)
+        if len(ms) >= 2:
+            vals = []
+            for v_s, u_s in ms[:2]:
+                u = u_s.lower().replace("μ", "µ")
+                vals.append(float(v_s) * (1e-3 if u == "nm" else 1.0))
+            return vals[0], vals[1]
+    return None
+
+
 def read_all_from_screenshot(rgb: np.ndarray, instrument: str) -> dict[str, Any]:
     """Extract all visible readouts from a single screenshot using local OCR."""
     canvas = detect_live_canvas(rgb, instrument=instrument)

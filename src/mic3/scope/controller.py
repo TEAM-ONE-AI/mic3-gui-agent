@@ -30,7 +30,11 @@ from mic3.scope.physics import (
     detect_tem_particles,
     is_tem_phosphor_screen,
 )
-from mic3.scope.readouts import read_all_from_screenshot, read_focus_nm_in_region
+from mic3.scope.readouts import (
+    read_all_from_screenshot,
+    read_focus_nm_in_region,
+    read_stage_um_in_region,
+)
 from mic3.scope.window import (
     click_menu_item,
     close_all_floating_panels,
@@ -339,7 +343,11 @@ class ScopeController:
         expected_type: str | None = None,
         max_radius: float = 65.0,
     ) -> tuple[float, float]:
-        """Snap a VLM-predicted (x, y) onto the exact pixel center of the nearest matching YOLOv11m widget box."""
+        """Snap a VLM-predicted (x, y) onto the exact pixel center of the nearest matching YOLOv11m widget box.
+
+        For text_field controls, strongly prefers horizontal same-row snapping (|dy| <= 22 px, |dx| <= 95 px)
+        so horizontal label-to-input offsets snap accurately without ever jumping vertically to another row.
+        """
         if not widgets:
             return pt
         px, py = pt
@@ -350,7 +358,21 @@ class ScopeController:
             x0, y0, x1, y1 = w["bbox"]
             if x0 <= px <= x1 and y0 <= py <= y1:
                 return (w["cx"], w["cy"])
-        # 2. Otherwise snap to closest widget of the expected type within max_radius
+        # 2. For text_field: prefer same-row horizontal snap (prevents vertical row-jumping!)
+        if expected_type == "text_field":
+            row_best = None
+            for w in widgets:
+                if w["type"] != "text_field":
+                    continue
+                dx = abs(w["cx"] - px)
+                dy = abs(w["cy"] - py)
+                if dy <= 22.0 and dx <= 95.0:
+                    cost = dx + 3.0 * dy
+                    if row_best is None or cost < row_best[0]:
+                        row_best = (cost, (w["cx"], w["cy"]))
+            if row_best is not None:
+                return row_best[1]
+        # 3. Otherwise snap to closest widget of the expected type within max_radius
         best = None
         for w in widgets:
             if expected_type and w["type"] != expected_type:
@@ -390,7 +412,7 @@ class ScopeController:
                     for k, v in ctrls.items():
                         pt = (v["x"], v["y"])
                         if k.endswith("_in"):
-                            pt = self._snap_to_yolo(pt, widgets, expected_type="text_field", max_radius=28.0)
+                            pt = self._snap_to_yolo(pt, widgets, expected_type="text_field", max_radius=75.0)
                         elif k != "readout":
                             pt = self._snap_to_yolo(pt, widgets, expected_type="button", max_radius=22.0)
                         sess.controls[f"{cache_prefix}:{k}"] = pt
@@ -679,17 +701,32 @@ class ScopeController:
         fb = self._ask_claude_readouts(rgb, info, ["wd_mm"])
         return float(fb["wd_mm"]) if fb.get("wd_mm") is not None else None
 
-    def read_stage_um(self, screen, info: dict[str, Any]) -> tuple[float, float] | None:
+    def read_stage_um(
+        self,
+        screen,
+        info: dict[str, Any],
+        *,
+        readout_pt: tuple[float, float] | None = None,
+        allow_open: bool = True,
+        allow_llm: bool = True,
+    ) -> tuple[float, float] | None:
         inst = info.get("instrument", "TEM")
         rgb = screen.screenshot()
+        if inst == "TEM" and readout_pt is not None:
+            v = read_stage_um_in_region(rgb, readout_pt)
+            if v is not None:
+                return v
         vals = read_all_from_screenshot(rgb, inst)
         if vals["stage_um"] is not None:
             return vals["stage_um"]
         # Reveal Stage / Goniometer panel (essential on TEM and Level 1/2 SEM)
-        rgb = self._reveal_panel(screen, info, "stage")
-        vals = read_all_from_screenshot(rgb, inst)
-        if vals["stage_um"] is not None:
-            return vals["stage_um"]
+        if allow_open:
+            rgb = self._reveal_panel(screen, info, "stage")
+            vals = read_all_from_screenshot(rgb, inst)
+            if vals["stage_um"] is not None:
+                return vals["stage_um"]
+        if not allow_llm:
+            return None
         fb = self._ask_claude_readouts(rgb, info, ["stage_x_um", "stage_y_um"])
         if fb.get("stage_x_um") is not None and fb.get("stage_y_um") is not None:
             return float(fb["stage_x_um"]), float(fb["stage_y_um"])
@@ -712,7 +749,11 @@ class ScopeController:
             rgb = screen.screenshot()
             for attempt in range(4):
                 crop, _ = self._get_live_crop(screen, info)
-                beam_is_dark = float(np.mean(crop)) < 8.0
+                crop_spans = run_ocr(crop, min_score=0.30) if float(np.mean(crop)) < 45.0 else []
+                valve_closed_txt = any(
+                    ("valve" in s.text.lower() and "closed" in s.text.lower()) for s in crop_spans
+                )
+                beam_is_dark = float(np.mean(crop)) < 22.0 or valve_closed_txt
                 dark_hint = (
                     "OBSERVATION: The live microscope view is currently DARK/BLANK, which strongly indicates the column valve is CLOSED! "
                     "You MUST click the column valve button to open it."
@@ -750,9 +791,13 @@ class ScopeController:
                         pt = self._snap_to_yolo((first["x"], first["y"]), widgets, expected_type="button", max_radius=24.0)
                         screen.click(pt[0], pt[1])
                         screen.wait(2.2)
-                        # Verify visually that beam appeared (not pitch dark)
+                        # Verify visually that beam appeared (not pitch dark and no 'Column valves closed' text)
                         crop_after, _ = self._get_live_crop(screen, info)
-                        if float(np.mean(crop_after)) >= 8.0 or attempt >= 2:
+                        closed_after = float(np.mean(crop_after)) < 22.0 or any(
+                            ("valve" in s.text.lower() and "closed" in s.text.lower())
+                            for s in (run_ocr(crop_after, min_score=0.30) if float(np.mean(crop_after)) < 45.0 else [])
+                        )
+                        if (not closed_after) or attempt >= 2:
                             return
                         rgb = screen.screenshot()
                         continue
@@ -937,18 +982,36 @@ class ScopeController:
         if not pts:
             sess.no_stage_inputs = True
         if pts and all(k in pts for k in ("x_in", "y_in", "go")):
+            # Guard against x_in and y_in collapsing to the exact same YOLO box
+            if math.hypot(pts["x_in"][0] - pts["y_in"][0], pts["x_in"][1] - pts["y_in"][1]) < 8.0:
+                rgb_now = screen.screenshot()
+                tf_row = sorted(
+                    [
+                        w
+                        for w in detect_widgets_yolo(rgb_now, conf=0.20)
+                        if w["type"] == "text_field" and abs(w["cy"] - pts["x_in"][1]) <= 18.0
+                    ],
+                    key=lambda w: w["cx"],
+                )
+                if len(tf_row) >= 2:
+                    pts["x_in"] = (tf_row[0]["cx"], tf_row[0]["cy"])
+                    pts["y_in"] = (tf_row[1]["cx"], tf_row[1]["cy"])
+            p_before = self.read_stage_um(screen, info, allow_open=False, allow_llm=False)
             self._type_into_field(screen, pts["x_in"], f"{target_x_um:.3f}")
             self._type_into_field(screen, pts["y_in"], f"{target_y_um:.3f}")
             screen.click(pts["go"][0], pts["go"][1])
             screen.wait(1.2)
-            return True
+            p_after = self.read_stage_um(screen, info, allow_open=False, allow_llm=False)
+            if p_before is None or p_after is None or math.hypot(p_after[0] - target_x_um, p_after[1] - target_y_um) < 0.20:
+                return True
+            # If X/Y text inputs failed to reach target, fall through to arrow pad!
 
-        # Fallback: directional arrow buttons in Stage / Goniometer panel (calibrated step size & sign, with 1 retry if wrong pad)
+        # Fallback: directional arrow buttons in Stage / Goniometer panel (symmetric pad geometry + local crop OCR!)
         arrows_desc = (
             "In the TEM Stage / Goniometer / CompuStage panel (which shows X/Y position in µm or nm), locate the four outer X/Y stage movement arrow buttons "
             "(the cross/diamond of 4 arrows near the top of the Stage panel — CRITICAL: NEVER pick 'Beam shift' / 'Direct Alignments' / 'Apertures' / 'Stigmator' arrow pads, "
             "do NOT pick the center home/neutral dot button, and do NOT pick Z or Tilt arrows!): "
-            "'left' (◀), 'right' (▶), 'up' (▲), 'down' (▼). "
+            "'left' (◀), 'right' (▶), 'up' (▲), 'down' (▼), and optionally 'readout' (center of the X/Y position readout text right above the arrows). "
             "If the Stage / Goniometer panel is not visible on screen, return status='open_panel'."
         )
         pos = self.read_stage_um(screen, info)
@@ -959,15 +1022,38 @@ class ScopeController:
         x_pos_key, x_neg_key, x_step = "right", "left", 0.1
         y_pos_key, y_neg_key, y_step = "up", "down", 0.1
         arrows: dict[str, tuple[float, float]] = {}
+        sr_pt: tuple[float, float] | None = None
+
+        def _fix_arrow_pad_symmetry(a: dict[str, tuple[float, float]]) -> dict[str, tuple[float, float]]:
+            # Enforce exact cross symmetry around (cx_pad, cy_pad) so left/right never snap onto the center home dot!
+            out = dict(a)
+            cx_pad = 0.5 * (out["up"][0] + out["down"][0])
+            cy_pad = 0.5 * (out["left"][1] + out["right"][1])
+            dx_l = cx_pad - out["left"][0]
+            dx_r = out["right"][0] - cx_pad
+            if dx_l < 12.0 and dx_r >= 14.0:
+                out["left"] = (cx_pad - dx_r, cy_pad)
+            elif dx_r < 12.0 and dx_l >= 14.0:
+                out["right"] = (cx_pad + dx_l, cy_pad)
+            dy_u = cy_pad - out["up"][1]
+            dy_d = out["down"][1] - cy_pad
+            if dy_u < 12.0 and dy_d >= 14.0:
+                out["up"] = (cx_pad, cy_pad - dy_d)
+            elif dy_d < 12.0 and dy_u >= 14.0:
+                out["down"] = (cx_pad, cy_pad + dy_u)
+            return out
+
         for cal_try in range(2):
             arrows = self._locate_group(screen, info, "tem_stage_arrows", ["left", "right", "up", "down"], arrows_desc, "stage", max_rounds=3)
             if not arrows:
                 return False
+            arrows = _fix_arrow_pad_symmetry(arrows)
+            sr_pt = arrows.get("readout") or (0.5 * (arrows["up"][0] + arrows["down"][0]), arrows["up"][1] - 26.0)
             x_moved = False
             if abs(target_x_um - cx) >= 0.08:
                 screen.click(arrows["right"][0], arrows["right"][1])
                 screen.wait(0.6)
-                p1 = self.read_stage_um(screen, info)
+                p1 = self.read_stage_um(screen, info, readout_pt=sr_pt, allow_open=False)
                 if p1 is not None and abs(p1[0] - cx) > 0.01:
                     if p1[0] < cx:
                         x_pos_key, x_neg_key = "left", "right"
@@ -977,7 +1063,7 @@ class ScopeController:
                 else:
                     screen.click(arrows["left"][0], arrows["left"][1])
                     screen.wait(0.6)
-                    p1b = self.read_stage_um(screen, info)
+                    p1b = self.read_stage_um(screen, info, readout_pt=sr_pt, allow_open=False)
                     if p1b is not None and abs(p1b[0] - cx) > 0.01:
                         if p1b[0] > cx:
                             x_pos_key, x_neg_key = "left", "right"
@@ -997,7 +1083,7 @@ class ScopeController:
         if abs(target_y_um - cy) >= 0.08:
             screen.click(arrows["up"][0], arrows["up"][1])
             screen.wait(0.6)
-            p2 = self.read_stage_um(screen, info)
+            p2 = self.read_stage_um(screen, info, readout_pt=sr_pt, allow_open=False)
             if p2 is not None and abs(p2[1] - cy) > 0.01:
                 if p2[1] < cy:
                     y_pos_key, y_neg_key = "down", "up"
@@ -1006,14 +1092,14 @@ class ScopeController:
             else:
                 screen.click(arrows["down"][0], arrows["down"][1])
                 screen.wait(0.6)
-                p2b = self.read_stage_um(screen, info)
+                p2b = self.read_stage_um(screen, info, readout_pt=sr_pt, allow_open=False)
                 if p2b is not None and abs(p2b[1] - cy) > 0.01:
                     if p2b[1] > cy:
                         y_pos_key, y_neg_key = "down", "up"
                     y_step = abs(p2b[1] - cy)
                     cx, cy = p2b
 
-        # Closed-loop gentle stepping with live sign self-correction
+        # Closed-loop gentle stepping with live sign self-correction & fast local crop OCR
         stalls = 0
         for _ in range(38):
             dx, dy = target_x_um - cx, target_y_um - cy
@@ -1038,7 +1124,9 @@ class ScopeController:
                     screen.click(arrows[k][0], arrows[k][1])
                     screen.wait(0.10)
             screen.wait(0.75)
-            p_now = self.read_stage_um(screen, info)
+            p_now = self.read_stage_um(screen, info, readout_pt=sr_pt, allow_open=False, allow_llm=False)
+            if p_now is None:
+                p_now = self.read_stage_um(screen, info, readout_pt=sr_pt, allow_open=False, allow_llm=True)
             if p_now is None or (abs(p_now[0] - cx) < 1e-4 and abs(p_now[1] - cy) < 1e-4):
                 stalls += 1
                 if stalls >= 2:
@@ -1164,6 +1252,7 @@ class ScopeController:
         # Step closed-loop toward target_mag with self-verification on stall & overshoot rollback
         mh_clicked = False
         relocated = False
+        stalls = 0
         for step_i in range(36):
             cur = self.read_mag(screen, info)
             if cur is None:
@@ -1178,7 +1267,7 @@ class ScopeController:
             for _ in range(n_clicks):
                 screen.click(pts[key][0], pts[key][1])
                 screen.wait(0.28)
-            screen.wait(0.42)
+            screen.wait(0.55)
             nxt = self.read_mag(screen, info)
             if nxt is None:
                 break
@@ -1186,15 +1275,20 @@ class ScopeController:
             if new_err > err + 0.015:
                 rev = "mag_dn" if key == "mag_up" else "mag_up"
                 screen.click(pts[rev][0], pts[rev][1])
-                screen.wait(0.35)
+                screen.wait(0.40)
                 return
             if abs(nxt - cur) < 1e-6:
+                stalls += 1
+                if stalls < 2:
+                    screen.wait(0.6)
+                    continue
+                stalls = 0
                 # If capped at SA/Mh boundary (e.g. 190 kx -> 320 kx), click Mh / High Mag preset button!
                 if cur < target_mag and cur >= 150_000.0 and not mh_clicked:
                     mh_clicked = True
                     if "mh" in pts:
                         screen.click(pts["mh"][0], pts["mh"][1])
-                        screen.wait(0.55)
+                        screen.wait(0.75)
                         continue
                     clicked_mh = self.locate_and_click(
                         screen,
@@ -1203,7 +1297,7 @@ class ScopeController:
                         [r"^mh$", r"high\s*mag"],
                         "In the TEM Magnification panel, click the 'Mh' or 'High Mag' mode button to unlock >190 kx magnifications.",
                         "mag",
-                        wait_after=0.55,
+                        wait_after=0.75,
                         use_cache=False,
                     )
                     if clicked_mh:
@@ -1217,6 +1311,7 @@ class ScopeController:
                     if pts:
                         continue
                 break
+            stalls = 0
 
     def _sem_set_mag(self, screen, info: dict[str, Any], target_mag: float) -> None:
         self.prepare_workspace(screen, info)
