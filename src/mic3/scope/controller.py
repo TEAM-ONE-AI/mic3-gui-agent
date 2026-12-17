@@ -1535,11 +1535,11 @@ class ScopeController:
             if abs(area1 - area0) >= 0.015:
                 inc_k, dec_k = ("btn_a", "btn_b") if area1 > area0 else ("btn_b", "btn_a")
             elif abs(mean1 - mean0) >= 2.0:
-                # Higher mean = more concentrated (smaller) beam; lower mean = expanded (larger) beam
-                inc_k, dec_k = ("btn_a", "btn_b") if mean1 < mean0 else ("btn_b", "btn_a")
+                # Verified empirically on TEM twins: expanding beam increases illuminated fraction & mean intensity
+                inc_k, dec_k = ("btn_a", "btn_b") if mean1 > mean0 else ("btn_b", "btn_a")
             else:
-                # Fallback: on Intensity/Brightness '+' condenses beam, '-' expands beam
-                inc_k, dec_k = "btn_b", "btn_a"
+                # Default TEM convention: '+' / '>' (btn_a) expands beam, '-' / '<' (btn_b) shrinks beam
+                inc_k, dec_k = "btn_a", "btn_b"
             want_k = inc_k if float(factor) > 1.0 else dec_k
             n_steps = max(1, int(round(abs(math.log(float(factor))) / math.log(1.28))))
             # Account for the 1 calibration click we just sent on btn_a
