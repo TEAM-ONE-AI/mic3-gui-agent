@@ -742,16 +742,17 @@ class ScopeController:
         return self._scroll_column_for_panel(screen, info, panel_kind)
 
     # ------------------------------------------------------------------ Readout helpers with panel opening
-    def read_mag(self, screen, info: dict[str, Any]) -> float | None:
+    def read_mag(self, screen, info: dict[str, Any], *, allow_open: bool = True) -> float | None:
         rgb = screen.screenshot()
         inst = info.get("instrument", "TEM")
         vals = read_all_from_screenshot(rgb, inst)
         if vals["mag"] is not None:
             return vals["mag"]
-        rgb = self._reveal_panel(screen, info, "mag")
-        vals = read_all_from_screenshot(rgb, inst)
-        if vals["mag"] is not None:
-            return vals["mag"]
+        if allow_open:
+            rgb = self._reveal_panel(screen, info, "mag")
+            vals = read_all_from_screenshot(rgb, inst)
+            if vals["mag"] is not None:
+                return vals["mag"]
         fb = self._ask_claude_readouts(rgb, info, ["mag"])
         return float(fb["mag"]) if fb.get("mag") is not None else None
 
@@ -1354,38 +1355,44 @@ class ScopeController:
         if not pts:
             return
 
-        # Step closed-loop toward target_mag with self-verification on stall & overshoot rollback
+        # Step closed-loop toward target_mag without ever scrolling away mid-loop (allow_open=False)
+        up_k, dn_k = "mag_up", "mag_dn"
         mh_clicked = False
         relocated = False
         stalls = 0
         for step_i in range(36):
-            cur = self.read_mag(screen, info)
+            cur = self.read_mag(screen, info, allow_open=False)
             if cur is None:
                 break
             err = abs(math.log(cur / target_mag))
             if err <= math.log(1.0 + max(tol_frac, 0.02)):
                 return
             n_est = max(1, int(round(abs(math.log(target_mag / cur)) / math.log(1.27))))
-            key = "mag_up" if cur < target_mag else "mag_dn"
-            # Step 1 click at a time whenever within ~2x of target so we can never overshoot past tolerance
-            n_clicks = 1 if (n_est <= 3 or step_i == 0) else min(2, n_est - 1)
+            want_up = cur < target_mag
+            key = up_k if want_up else dn_k
+            # Step 1 click at a time whenever within ~3x of target so we can never overshoot past tolerance
+            n_clicks = 1 if (n_est <= 4 or step_i == 0) else min(2, n_est - 2)
             for _ in range(n_clicks):
                 screen.click(pts[key][0], pts[key][1])
                 screen.wait(0.28)
             screen.wait(0.55)
-            nxt = self.read_mag(screen, info)
+            nxt = self.read_mag(screen, info, allow_open=False)
             if nxt is None:
                 break
             # Guard against impossible >2.5x jump in the WRONG direction (e.g. bright beam washed out HUD -> stray OCR)
-            if (key == "mag_up" and nxt < cur / 2.5) or (key == "mag_dn" and nxt > cur * 2.5):
+            if (want_up and nxt < cur / 2.5) or ((not want_up) and nxt > cur * 2.5):
                 fb = self._ask_claude_readouts(screen.screenshot(), info, ["mag"])
                 if fb.get("mag") is not None:
                     nxt = float(fb["mag"])
                 else:
                     break
+            # Polarity self-correction on first step if button moved cleanly in opposite direction
+            if step_i == 0 and ((want_up and nxt < cur * 0.92) or ((not want_up) and nxt > cur * 1.08)):
+                up_k, dn_k = dn_k, up_k
+                continue
             new_err = abs(math.log(nxt / target_mag))
             if new_err > err + 0.015:
-                rev = "mag_dn" if key == "mag_up" else "mag_up"
+                rev = dn_k if key == up_k else up_k
                 screen.click(pts[rev][0], pts[rev][1])
                 screen.wait(0.40)
                 return
