@@ -1924,13 +1924,14 @@ class ScopeController:
             cur_f = f1
 
         def step_fast_to(target_nm: float) -> tuple[float, dict[str, float]]:
-            nonlocal cur_f, step_nm
-            for _ in range(12):
+            nonlocal cur_f, step_nm, inc_key, dec_key
+            target_nm = max(f0 - 4800.0, min(f0 + 4800.0, target_nm))
+            for _ in range(6):
                 rem = target_nm - cur_f
                 if abs(rem) <= max(45.0, 0.55 * step_nm):
                     break
                 k = inc_key if rem > 0 else dec_key
-                n = max(1, min(15, int(round(abs(rem) / max(step_nm, 10.0)))))
+                n = max(1, min(12, int(round(abs(rem) / max(step_nm, 10.0)))))
                 for _ in range(n):
                     screen.click(pts[k][0], pts[k][1])
                     screen.wait(0.07)
@@ -1945,8 +1946,11 @@ class ScopeController:
                     nf = -nf
                 actual_delta = nf - cur_f
                 if (k == inc_key and actual_delta < -50.0) or (k == dec_key and actual_delta > 50.0):
-                    cur_f = expected
-                    break
+                    # Self-correct button polarity if step moved cleanly in opposite direction!
+                    inc_key, dec_key = dec_key, inc_key
+                    step_nm = max(5.0, min(500.0, abs(actual_delta) / max(1, n)))
+                    cur_f = nf
+                    continue
                 if abs(actual_delta) < 1e-3:
                     break
                 step_nm = max(5.0, min(500.0, abs(actual_delta) / max(1, n)))
