@@ -172,7 +172,10 @@ class ScopeController:
         for x0, x1 in candidates:
             top_spans = run_ocr(rgb, roi=(x0, 60, x1, 210), min_score=0.35)
             is_gallery = any(
-                any(g in s.text.lower() for g in ("captured images", "image gallery", "acquired images", "nothing acquired"))
+                any(
+                    g in s.text.lower()
+                    for g in ("captured images", "image gallery", "acquired images", "nothing acquired", "data panel")
+                )
                 for s in top_spans
             )
             if is_gallery:
@@ -217,28 +220,65 @@ class ScopeController:
                 "beam": [r"column\s*valve", r"col\.?\s*valve", r"open/close", r"\bvalve\b", r"beam\s*on", r"beam\s*settings"],
                 "camera": [r"\bacquire\b", r"screen\s*down", r"screen\s*up", r"camera\s*view", r"exposure", r"binning"],
                 "mag": [r"magnif", r"\+\s*mag", r"-\s*mag", r"\bsa\b.*\bmh\b"],
-                "focus": [r"\bdefocus\b", r"obj\s*focus", r"eucentric\s*focus", r"std\s*focus", r"\bcoarse\b"],
-                "illum": [r"illum", r"c2\s*\(beam", r"bright", r"intens", r"spot\s*size", r"condens", r"^probe$"],
-                "stage": [r"\bstage\b", r"goniometer", r"tilt\s*x", r"stage\s*neutral"],
+                # CRITICAL: never match STEM Scan Control 'probe FWHM ... defocus -429 nm' or 'Focus Size'!
+                "focus": [r"^defocus$", r"c10\s*\(defocus\)", r"obj\.?\s*focus", r"eucentric\s*focus", r"\beucentric\b", r"std\s*focus"],
+                # CRITICAL: never match display 'Main image -> Brightness' or Alignment 'BRIGHT'!
+                "illum": [r"\billum", r"c2\s*\(beam", r"spot\s*size", r"condens", r"beam\s*size", r"beam\s*diam", r"^intensity$", r"intensity\s*/", r"^probe$"],
+                "stage": [r"stage", r"goniometer", r"tilt\s*x", r"stage\s*neutral"],
             },
             "SEM": {
                 "gun": [r"gun\s*valve", r"col\.?\s*chamber", r"\bvalve\b", r"electron\s*beam", r"hv\s*/\s*emission", r"^gun$"],
                 "scan": [r"scan\s*speed", r"\bphoto\b", r"\bfreeze\b", r"\bcapture\b"],
                 "mag": [r"magnif", r"view\s*field", r"image\s*width", r"\bhfw\b", r"mag\s*x2"],
                 "focus": [r"focus\s*/\s*stigm", r"wd\s*&\s*focus", r"wd\s*\(mm\)", r"stigmator"],
-                "stage": [r"stage\s*nav", r"x\s*/\s*y\s*/\s*z", r"\btilt\b", r"\bstage\b"],
+                "stage": [r"stage\s*nav", r"x\s*/\s*y\s*/\s*z", r"\btilt\b", r"stage"],
             },
         }
         pats = kw_map.get(inst, {}).get(panel_kind, [panel_kind])
 
-        def panel_visible_in(img: np.ndarray, rx0: int, rx1: int) -> bool:
-            spans = run_ocr(img, roi=(rx0, 60, rx1, max(120, h - 150)), min_score=0.35)
-            return bool(find_ocr_matches(spans, pats))
+        def panel_match_y(img: np.ndarray, rx0: int, rx1: int) -> float | None:
+            """Return max cy of matching panel anchor in (rx0..rx1), or None if absent (never clips bottom panels!)."""
+            spans = run_ocr(img, roi=(rx0, 60, rx1, max(120, h - 35)), min_score=0.35)
+            hits = find_ocr_matches(spans, pats)
+            if hits:
+                return max(s.cy for s in hits)
+            if inst == "TEM" and panel_kind == "focus":
+                # Also match non-STEM 'defocus' labels and Fine+Coarse pair
+                non_stem_df = [
+                    s
+                    for s in spans
+                    if re.search(r"\bdefocus\b", s.text, flags=re.IGNORECASE)
+                    and not any(k in s.text.lower() for k in ("fwhm", "mrad", "probe", "spot", "current"))
+                ]
+                if non_stem_df:
+                    return max(s.cy for s in non_stem_df)
+                fines = find_ocr_matches(spans, [r"^fine$"])
+                coarses = find_ocr_matches(spans, [r"^coarse$"])
+                if fines and coarses:
+                    return max(s.cy for s in fines + coarses)
+            if inst == "TEM" and panel_kind == "illum":
+                # Compound JEOL/Hitachi signature: 'Spot' row immediately above 'Brightness' row (never display Brightness!)
+                spots = find_ocr_matches(spans, [r"^spot$"])
+                brights = find_ocr_matches(spans, [r"^brightness$"])
+                for sp_s in spots:
+                    for sp_b in brights:
+                        if 8 <= (sp_b.cy - sp_s.cy) <= 95:
+                            return sp_b.cy
+            return None
+
+        def nudge_if_low(img: np.ndarray, col_x: float, match_y: float) -> np.ndarray:
+            if match_y > h - 185:
+                screen.scroll(col_x, h * 0.5, dy=280)
+                screen.wait(0.28)
+                invalidate_controls(screen)
+                return screen.screenshot()
+            return img
 
         # Check if already visible in ANY non-gallery control column
-        for x0, x1, _ in cols:
-            if panel_visible_in(rgb, x0, x1):
-                return rgb, True
+        for x0, x1, col_x in cols:
+            my = panel_match_y(rgb, x0, x1)
+            if my is not None:
+                return nudge_if_low(rgb, col_x, my), True
 
         # Scan each control column top-to-bottom (stops immediately if bottom reached!)
         for x0, x1, col_x in cols:
@@ -246,8 +286,9 @@ class ScopeController:
             screen.wait(0.30)
             invalidate_controls(screen)
             rgb = screen.screenshot()
-            if panel_visible_in(rgb, x0, x1):
-                return rgb, True
+            my = panel_match_y(rgb, x0, x1)
+            if my is not None:
+                return nudge_if_low(rgb, col_x, my), True
 
             for _ in range(10):
                 prev_col = rgb[60 : h - 40, x0:x1].astype(np.float32)
@@ -255,8 +296,9 @@ class ScopeController:
                 screen.wait(0.30)
                 invalidate_controls(screen)
                 rgb = screen.screenshot()
-                if panel_visible_in(rgb, x0, x1):
-                    return rgb, True
+                my = panel_match_y(rgb, x0, x1)
+                if my is not None:
+                    return nudge_if_low(rgb, col_x, my), True
                 cur_col = rgb[60 : h - 40, x0:x1].astype(np.float32)
                 if float(np.mean(np.abs(cur_col - prev_col))) < 0.4:
                     break
@@ -663,8 +705,8 @@ class ScopeController:
             "camera": [r"acquire", r"camera\s*view", r"exposure"],
             "mag": [r"magnif", r"\+\s*mag", r"-\s*mag"],
             "stage": [r"stage", r"goniometer"],
-            "focus": [r"defocus", r"eucentric", r"coarse"],
-            "illum": [r"intens", r"bright", r"c2\s*\(beam", r"spot\s*size", r"illum"],
+            "focus": [r"^defocus$", r"c10\s*\(defocus\)", r"eucentric", r"std\s*focus", r"obj\.?\s*focus"],
+            "illum": [r"\bintens", r"c2\s*\(beam", r"spot\s*size", r"\billum", r"condens", r"^probe$"],
         }.get(panel_kind, [panel_kind])
         clicked_any = False
         for tname in wanted_order:
@@ -1017,7 +1059,9 @@ class ScopeController:
         )
         return ok
 
-    def _tem_move_stage_um(self, screen, info: dict[str, Any], target_x_um: float, target_y_um: float) -> bool:
+    def _tem_move_stage_um(
+        self, screen, info: dict[str, Any], target_x_um: float, target_y_um: float, *, max_iters: int = 38
+    ) -> bool:
         # First try direct X/Y input fields in Goniometer / Stage panel (unless already known to be arrow-only)
         sess = get_session(screen)
         pts = (
@@ -1160,7 +1204,7 @@ class ScopeController:
 
         # Closed-loop gentle stepping with live sign self-correction & fast local crop OCR
         stalls = 0
-        for _ in range(38):
+        for _ in range(max_iters):
             dx, dy = target_x_um - cx, target_y_um - cy
             if abs(dx) < 0.09 and abs(dy) < 0.09:
                 return True
@@ -1278,7 +1322,9 @@ class ScopeController:
             step_um = 0.5
             spiral = [(1, 0), (0, 1), (-1, 0), (0, -1), (1, 1), (-1, 1), (-1, -1), (1, -1)]
             for sx, sy in spiral:
-                self._tem_move_stage_um(screen, info, round(x0_um + sx * step_um, 3), round(y0_um + sy * step_um, 3))
+                self._tem_move_stage_um(
+                    screen, info, round(x0_um + sx * step_um, 3), round(y0_um + sy * step_um, 3), max_iters=10
+                )
                 rgb = screen.screenshot()
                 spans = run_ocr(rgb, min_score=0.35)
                 if any("under centre particle" in s.text.lower() or "under center particle" in s.text.lower() for s in spans):
@@ -1330,6 +1376,13 @@ class ScopeController:
             nxt = self.read_mag(screen, info)
             if nxt is None:
                 break
+            # Guard against impossible >2.5x jump in the WRONG direction (e.g. bright beam washed out HUD -> stray OCR)
+            if (key == "mag_up" and nxt < cur / 2.5) or (key == "mag_dn" and nxt > cur * 2.5):
+                fb = self._ask_claude_readouts(screen.screenshot(), info, ["mag"])
+                if fb.get("mag") is not None:
+                    nxt = float(fb["mag"])
+                else:
+                    break
             new_err = abs(math.log(nxt / target_mag))
             if new_err > err + 0.015:
                 rev = "mag_dn" if key == "mag_up" else "mag_up"
@@ -1459,7 +1512,7 @@ class ScopeController:
                 (
                     "In the TEM Probe / Illumination / Intensity / Brightness panel (opened via View -> Intensity / Spot size), "
                     "find the row labeled 'C2 (beam size)', 'Intensity', 'Brightness', or 'Illumination' "
-                    "(CRITICAL: do NOT pick the 'Spot' row!). "
+                    "(CRITICAL: do NOT pick the 'Spot' row and do NOT pick display 'Main image -> Brightness'!). "
                     "Locate its two adjustment buttons: 'btn_a' ('+' / '+ Illum.' / '▲' / '>') and 'btn_b' ('-' / '- Illum.' / '▼' / '<'). "
                     "If this panel is not visible, return status='open_panel'."
                 ),
@@ -1467,17 +1520,40 @@ class ScopeController:
             )
             if not pts:
                 return
+            # Self-calibrate polarity using 1 click + live micrograph physics (beam area / mean flux density)!
+            # Expanding beam increases bright area & lowers flux density (mean intensity); shrinking does the opposite.
+            c0, _ = self._get_live_crop(screen, info)
+            area0 = float(np.mean(c0 > 70))
+            mean0 = float(np.mean(c0))
+            screen.click(pts["btn_a"][0], pts["btn_a"][1])
+            screen.wait(0.60)
+            # Check if HUD readout just became readable after click 1!
+            after_hud = self.read_beam_nm(screen, info)
+            c1, _ = self._get_live_crop(screen, info)
+            area1 = float(np.mean(c1 > 70))
+            mean1 = float(np.mean(c1))
+            if abs(area1 - area0) >= 0.015:
+                inc_k, dec_k = ("btn_a", "btn_b") if area1 > area0 else ("btn_b", "btn_a")
+            elif abs(mean1 - mean0) >= 2.0:
+                # Higher mean = more concentrated (smaller) beam; lower mean = expanded (larger) beam
+                inc_k, dec_k = ("btn_a", "btn_b") if mean1 < mean0 else ("btn_b", "btn_a")
+            else:
+                # Fallback: on Intensity/Brightness '+' condenses beam, '-' expands beam
+                inc_k, dec_k = "btn_b", "btn_a"
+            want_k = inc_k if float(factor) > 1.0 else dec_k
             n_steps = max(1, int(round(abs(math.log(float(factor))) / math.log(1.28))))
-            k = "btn_a" if float(factor) > 1.0 else "btn_b"
-            for _ in range(n_steps):
-                screen.click(pts[k][0], pts[k][1])
+            # Account for the 1 calibration click we just sent on btn_a
+            rem = (n_steps - 1) if want_k == "btn_a" else (n_steps + 1)
+            for _ in range(max(0, rem)):
+                screen.click(pts[want_k][0], pts[want_k][1])
                 screen.wait(0.45)
             return
 
         target_nm = before_nm * float(factor)
+        step_log = math.log(1.28)
 
-        # Self-calibrating sign check with occlusion recovery
-        for retry in range(2):
+        # Self-calibrating sign check with occlusion / closed-panel recovery
+        for retry in range(3):
             pts = self._locate_group(
                 screen,
                 info,
@@ -1486,7 +1562,8 @@ class ScopeController:
                 (
                     "In the TEM Probe / Illumination / Intensity / Brightness panel (opened via View -> Intensity / Spot size), "
                     "find the row labeled 'C2 (beam size)', 'Intensity', 'Brightness', or 'Beam size' "
-                    "(CRITICAL: do NOT pick the 'Spot' row — pick the C2 / beam size / brightness / intensity row!). "
+                    "(CRITICAL: do NOT pick the 'Spot' row and do NOT pick display 'Main image -> Brightness' — "
+                    "pick the condenser C2 / beam size / brightness / intensity row!). "
                     "Locate its two adjustment buttons: 'btn_a' ('+' / '▲' / '>') and 'btn_b' ('-' / '▼' / '<'). "
                     "If this Probe/Illumination/Intensity panel is not visible or covered, return status='open_panel'."
                 ),
@@ -1501,6 +1578,7 @@ class ScopeController:
             if after1 is not None and abs(after1 - before_nm) >= 1.0:
                 inc_key = "btn_a" if after1 > before_nm else "btn_b"
                 dec_key = "btn_b" if inc_key == "btn_a" else "btn_a"
+                step_log = max(0.10, min(0.40, abs(math.log(after1 / before_nm))))
                 break
 
             screen.click(pts["btn_b"][0], pts["btn_b"][1])
@@ -1509,12 +1587,16 @@ class ScopeController:
             if after1 is not None and abs(after1 - before_nm) >= 1.0:
                 inc_key = "btn_b" if after1 > before_nm else "btn_a"
                 dec_key = "btn_a" if inc_key == "btn_b" else "btn_b"
+                step_log = max(0.10, min(0.40, abs(math.log(after1 / before_nm))))
                 break
 
-            # Both clicks produced no change -> panel was likely occluded/scrolled or wrong buttons; reveal & retry!
+            # Both clicks produced no change -> panel was likely wrong/occluded/scrolled; reveal & retry!
             invalidate_controls(screen)
-            self._reveal_panel(screen, info, "illum")
-            if retry == 1:
+            prev_img = screen.screenshot()
+            rgb_after = self._reveal_panel(screen, info, "illum")
+            if float(np.mean(np.abs(rgb_after.astype(np.float32) - prev_img.astype(np.float32)))) < 0.8:
+                self.scroll_side_column(screen, rgb_after, dy=550)
+            if retry == 2:
                 return
 
         cur = after1
@@ -1526,7 +1608,14 @@ class ScopeController:
             screen.wait(0.45)
             nxt = self.read_beam_nm(screen, info)
             if nxt is None:
-                break
+                # Shrinking the beam brightens it and can wash out the white HUD text mid-loop:
+                # continue open-loop for the remaining calibrated steps instead of stopping early!
+                est_after = cur * math.exp(step_log if k == inc_key else -step_log)
+                rem_clicks = max(0, min(6, int(round(abs(math.log(target_nm / est_after)) / max(step_log, 0.10)))))
+                for _ in range(rem_clicks):
+                    screen.click(pts[k][0], pts[k][1])
+                    screen.wait(0.45)
+                return
             if abs(math.log(nxt / target_nm)) > abs(math.log(cur / target_nm)) + 0.02:
                 # Overshot: step back once and stop
                 rev = dec_key if k == inc_key else inc_key
@@ -1535,6 +1624,7 @@ class ScopeController:
                 return
             if abs(nxt - cur) < 1e-3:
                 break
+            step_log = max(0.10, min(0.40, abs(math.log(nxt / cur))))
             cur = nxt
 
     # ------------------------------------------------------------------ Task 7: maximize_focus
@@ -1575,15 +1665,20 @@ class ScopeController:
 
     def _tem_shift_defocus_nm(self, screen, info: dict[str, Any], delta_nm: float) -> None:
         self.prepare_workspace(screen, info)
-        pts = self._tem_get_focus_controls(screen, info)
-        if not pts:
-            return
-        r_pt = pts.get("readout")
-        cur = self.read_tem_focus_nm(screen, info, readout_pt=r_pt, allow_open=False)
-        if cur is None:
-            return
-        target = cur + delta_nm
-        self._tem_set_focus_nm(screen, info, target, pts=pts)
+        for attempt in range(2):
+            pts = self._tem_get_focus_controls(screen, info)
+            if pts:
+                r_pt = pts.get("readout") or (
+                    0.5 * (pts["f_up"][0] + pts["f_dn"][0]),
+                    0.5 * (pts["f_up"][1] + pts["f_dn"][1]),
+                )
+                cur = self.read_tem_focus_nm(screen, info, readout_pt=r_pt, allow_open=False)
+                if cur is not None:
+                    self._tem_set_focus_nm(screen, info, cur + delta_nm, pts=pts)
+                    return
+            if attempt == 0:
+                invalidate_controls(screen)
+                self._reveal_panel(screen, info, "focus")
 
     def _tem_set_focus_nm(
         self, screen, info: dict[str, Any], target_nm: float, *, pts: dict[str, tuple[float, float]] | None = None
@@ -1778,8 +1873,11 @@ class ScopeController:
 
             def measure_at_wd(wd_mm: float) -> dict[str, float]:
                 self._type_into_field(screen, pts["wd_in"], f"{wd_mm:.5f}")
-                screen.click(pts["set"][0], pts["set"][1])
-                screen.wait(2.5)
+                screen.key("Enter")
+                screen.wait(0.15)
+                if "set" in pts:
+                    screen.click(pts["set"][0], pts["set"][1])
+                screen.wait(2.4)
                 crop, _ = self._get_live_crop(screen, info)
                 return compute_focus_metrics(crop)
 
@@ -1834,6 +1932,61 @@ class ScopeController:
                 if not pts:
                     return
                 m_first = measure_at_wd(wd_first)
+                wd_check = self.read_sem_wd_mm(screen, info)
+                if wd_check is not None and abs(wd_check - wd0) < 0.008:
+                    # Fallback: WD text field did not submit -> use step buttons (< / > or - / +) in the Focus/WD panel!
+                    step_pts = self._locate_group(
+                        screen,
+                        info,
+                        "sem_wd_step",
+                        ["wd_up", "wd_dn"],
+                        (
+                            "In the SEM Focus / WD panel, locate the working distance step buttons: "
+                            "'wd_up' ('+' / '>' / '>>' / '▲') and 'wd_dn' ('-' / '<' / '<<' / '▼')."
+                        ),
+                        "focus",
+                    )
+                    if step_pts:
+                        cur_wd = wd0
+                        screen.click(step_pts["wd_up"][0], step_pts["wd_up"][1])
+                        screen.wait(1.8)
+                        w1 = self.read_sem_wd_mm(screen, info)
+                        if w1 is not None and abs(w1 - cur_wd) >= 0.001:
+                            inc_k, dec_k = ("wd_up", "wd_dn") if w1 > cur_wd else ("wd_dn", "wd_up")
+                            st_mm = abs(w1 - cur_wd)
+                            cur_wd = w1
+                            c0, _ = self._get_live_crop(screen, info)
+                            s_meas: list[tuple[float, dict[str, float]]] = [(cur_wd, compute_focus_metrics(c0))]
+
+                            def _step_wd_to(tgt_mm: float) -> tuple[float, dict[str, float]]:
+                                nonlocal cur_wd, st_mm
+                                for _ in range(8):
+                                    rem = tgt_mm - cur_wd
+                                    if abs(rem) <= max(0.002, 0.55 * st_mm):
+                                        break
+                                    k = inc_k if rem > 0 else dec_k
+                                    n = max(1, min(10, int(round(abs(rem) / max(st_mm, 0.001)))))
+                                    for _ in range(n):
+                                        screen.click(step_pts[k][0], step_pts[k][1])
+                                        screen.wait(0.12)
+                                    screen.wait(1.5)
+                                    nw = self.read_sem_wd_mm(screen, info)
+                                    if nw is None or abs(nw - cur_wd) < 1e-4:
+                                        break
+                                    st_mm = max(0.0005, abs(nw - cur_wd) / n)
+                                    cur_wd = nw
+                                screen.wait(1.2)
+                                cr, _ = self._get_live_crop(screen, info)
+                                return cur_wd, compute_focus_metrics(cr)
+
+                            for off_um in (-60.0, -40.0, -20.0, 0.0, 20.0, 40.0, 60.0):
+                                s_meas.append(_step_wd_to(wd0 + off_um * 1e-3))
+                            best_w, _ = max(score_measurements(s_meas), key=lambda x: x[1])
+                            for off_um in (-10.0, -5.0, 5.0, 10.0):
+                                s_meas.append(_step_wd_to(best_w + off_um * 1e-3))
+                            opt_w = quad_peak(score_measurements(s_meas))
+                            _step_wd_to(opt_w)
+                            return
             raw_meas.append((wd_first, m_first))
             for off_um in (-40.0, -20.0, 0.0, 20.0, 40.0, 60.0):
                 wd = wd0 + off_um * 1e-3
@@ -1869,7 +2022,10 @@ class ScopeController:
             opt_wd = quad_peak(fine_scored)
 
             self._type_into_field(screen, pts["wd_in"], f"{opt_wd:.5f}")
-            screen.click(pts["set"][0], pts["set"][1])
+            screen.key("Enter")
+            screen.wait(0.15)
+            if "set" in pts:
+                screen.click(pts["set"][0], pts["set"][1])
             screen.wait(2.0)
             return
 
@@ -1894,44 +2050,66 @@ class ScopeController:
 
         coarse_metric_key = "tenengrad" if cur_mag >= 110_000.0 else "lap_var"
 
-        pts = self._tem_get_focus_controls(screen, info)
-        if not pts:
-            return
-        if self._move_floating_panel_off_canvas(screen, info, pts["f_up"]):
+        pts: dict[str, tuple[float, float]] = {}
+        r_pt: tuple[float, float] | None = None
+        f0: float | None = None
+        inc_key, dec_key = "f_up", "f_dn"
+        step_nm = 500.0
+        cur_f = 0.0
+        calibrated = False
+        for cal_attempt in range(2):
             pts = self._tem_get_focus_controls(screen, info)
             if not pts:
+                if cal_attempt == 0:
+                    invalidate_controls(screen)
+                    self._reveal_panel(screen, info, "focus")
+                    continue
                 return
-        r_pt = pts.get("readout") or (
-            0.5 * (pts["f_up"][0] + pts["f_dn"][0]),
-            0.5 * (pts["f_up"][1] + pts["f_dn"][1]),
-        )
-        f0 = self.read_tem_focus_nm(screen, info, readout_pt=r_pt, allow_open=False)
-        if f0 is None:
-            return
+            if self._move_floating_panel_off_canvas(screen, info, pts["f_up"]):
+                pts = self._tem_get_focus_controls(screen, info)
+                if not pts:
+                    return
+            r_pt = pts.get("readout") or (
+                0.5 * (pts["f_up"][0] + pts["f_dn"][0]),
+                0.5 * (pts["f_up"][1] + pts["f_dn"][1]),
+            )
+            f0 = self.read_tem_focus_nm(screen, info, readout_pt=r_pt, allow_open=False)
+            if f0 is None:
+                if cal_attempt == 0:
+                    invalidate_controls(screen)
+                    self._reveal_panel(screen, info, "focus")
+                    continue
+                return
 
-        # Switch to Coarse mode and calibrate sign & step size ONCE (fast!)
-        if "coarse" in pts:
-            screen.click(pts["coarse"][0], pts["coarse"][1])
-            screen.wait(0.22)
+            # Switch to Coarse mode and calibrate sign & step size ONCE (fast!)
+            if "coarse" in pts:
+                screen.click(pts["coarse"][0], pts["coarse"][1])
+                screen.wait(0.22)
 
-        screen.click(pts["f_up"][0], pts["f_up"][1])
-        screen.wait(0.38)
-        f1 = self.read_tem_focus_nm(screen, info, readout_pt=r_pt, allow_open=False)
-        if f1 is None:
-            return
-        if abs(f1 - f0) < 1.0:
+            screen.click(pts["f_up"][0], pts["f_up"][1])
+            screen.wait(0.38)
+            f1 = self.read_tem_focus_nm(screen, info, readout_pt=r_pt, allow_open=False)
+            if f1 is not None and abs(f1 - f0) >= 1.0:
+                inc_key, dec_key = ("f_up", "f_dn") if (f1 > f0) else ("f_dn", "f_up")
+                step_nm = abs(f1 - f0)
+                cur_f = f1
+                calibrated = True
+                break
             screen.click(pts["f_dn"][0], pts["f_dn"][1])
             screen.wait(0.38)
             f2 = self.read_tem_focus_nm(screen, info, readout_pt=r_pt, allow_open=False)
-            if f2 is None or abs(f2 - f1) < 1.0:
-                return
-            inc_key, dec_key = ("f_dn", "f_up") if (f2 > f1) else ("f_up", "f_dn")
-            step_nm = abs(f2 - f1)
-            cur_f = f2
-        else:
-            inc_key, dec_key = ("f_up", "f_dn") if (f1 > f0) else ("f_dn", "f_up")
-            step_nm = abs(f1 - f0)
-            cur_f = f1
+            base_f = f1 if f1 is not None else f0
+            if f2 is not None and abs(f2 - base_f) >= 1.0:
+                inc_key, dec_key = ("f_dn", "f_up") if (f2 > base_f) else ("f_up", "f_dn")
+                step_nm = abs(f2 - base_f)
+                cur_f = f2
+                calibrated = True
+                break
+            if cal_attempt == 0:
+                invalidate_controls(screen)
+                self._reveal_panel(screen, info, "focus")
+        if not calibrated or f0 is None:
+            return
 
         def step_fast_to(target_nm: float) -> tuple[float, dict[str, float]]:
             nonlocal cur_f, step_nm, inc_key, dec_key

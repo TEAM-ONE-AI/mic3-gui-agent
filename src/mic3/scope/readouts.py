@@ -48,12 +48,38 @@ def parse_ht_kv_from_spans(spans: list[OCRSpan], instrument: str) -> float | Non
     return candidates[0][1]
 
 
+def _is_stem_mag_span(sp: OCRSpan, spans: list[OCRSpan], canvas: list[float] | None) -> bool:
+    """Return True if a TEM magnification OCR span belongs to the STEM Scan Control panel (e.g. 'Mag 26 kx' above 'FOV 3.85 µm')."""
+    if canvas is not None and (canvas[0] <= sp.cx <= canvas[2] and canvas[1] <= sp.cy <= canvas[3]):
+        return False
+    tl = sp.text.lower()
+    if any(k in tl for k in ("stem", "fov", "camera length", "probe")):
+        return True
+    for other in spans:
+        if other is sp:
+            continue
+        if abs(other.cx - sp.cx) > 170:
+            continue
+        ol = other.text.lower()
+        dy = other.cy - sp.cy  # positive means `other` is below `sp`
+        # 'Scan Control' header sits ~15-75 px directly above STEM 'Mag 26 kx'
+        if -75 <= dy <= -8 and re.search(r"scan\s*control|stem\s*imaging", ol):
+            return True
+        # 'FOV 3.85 µm' or 'Camera length' sits ~10-95 px directly below STEM 'Mag 26 kx'
+        if 8 <= dy <= 95 and re.search(r"\bfov\b|camera\s*length", ol):
+            return True
+    return False
+
+
 def parse_mag_from_spans(spans: list[OCRSpan], instrument: str, canvas: list[float] | None = None) -> float | None:
     """Extract current magnification from HUD, status bar, or Magnification panel OCR spans."""
     candidates: list[tuple[int, float]] = []
     for sp in spans:
         t = sp.text
         tl = t.lower()
+        # On TEM, never confuse STEM Scan Control 'Mag 26 kx' with the actual TEM magnification
+        if instrument == "TEM" and _is_stem_mag_span(sp, spans, canvas):
+            continue
         # Exclude pixel dimensions like 1024x768 or 768 x 576
         if re.search(r"\d+\s*[x×\*]\s*\d+", t):
             # Still check if 'Mag 5,000 x' appears earlier on the same line
@@ -66,13 +92,16 @@ def parse_mag_from_spans(spans: list[OCRSpan], instrument: str, canvas: list[flo
 
         val = _parse_mag_string(t)
         if val is not None:
-            # Prioritize HUD (top-left of canvas) and explicit 'Mag' labels
+            # Prioritize HUD (top-left of canvas), bottom status bar, and explicit 'Mag' / mode labels
             in_hud = False
             if canvas is not None:
                 cx0, cy0, cx1, cy1 = canvas
                 in_hud = (cx0 <= sp.cx <= cx0 + 360) and (cy0 <= sp.cy <= cy0 + 130)
-            if "mag" in tl or "sa" in tl or "lm" in tl or "mh" in tl or "mi" in tl or in_hud:
-                candidates.append((0 if in_hud else 1, val))
+            in_status = sp.cy >= 920
+            if in_hud:
+                candidates.append((0, val))
+            elif in_status or "mag" in tl or re.search(r"\b(?:sa|lm|mh|mi)\b", tl):
+                candidates.append((1, val))
             else:
                 candidates.append((2, val))
     if not candidates:
@@ -94,34 +123,56 @@ def parse_beam_nm_from_spans(spans: list[OCRSpan]) -> float | None:
 
 
 def parse_tem_focus_nm_from_spans(spans: list[OCRSpan], canvas: list[float] | None = None) -> float | None:
-    """Extract TEM focus/defocus readout in nm from Focus panel (e.g. '0 nm', '-640 nm', '+2.00 µm')."""
-    # Find spans near 'Focus' / 'Defocus' headings, outside the live canvas (avoid '500 nm' scale bar!)
+    """Extract TEM focus/defocus readout in nm from the Objective Focus panel (ignoring STEM probe defocus & Stage X/Y)."""
+    # Find Objective Focus panel anchors outside the live canvas; strictly reject STEM Scan Control & Alignment labels
+    def _is_non_obj_focus(text: str) -> bool:
+        tl = text.lower()
+        return any(
+            k in tl
+            for k in (
+                "fwhm",
+                "probe",
+                "mrad",
+                "focus size",
+                "focus time",
+                "spot",
+                "current",
+                "scan",
+                "bright",
+                "fast",
+            )
+        )
+
     focus_anchors = [
         sp
         for sp in spans
-        if re.search(r"\b(?:focus|defocus)\b", sp.text, flags=re.IGNORECASE)
+        if re.search(r"\b(?:focus|defocus|eucentric|std\s*focus|c10)\b", sp.text, flags=re.IGNORECASE)
+        and not _is_non_obj_focus(sp.text)
         and (canvas is None or not (canvas[0] <= sp.cx <= canvas[2] and canvas[1] <= sp.cy <= canvas[3]))
     ]
+    if not focus_anchors:
+        return None
+
     candidates: list[tuple[float, float]] = []
     for sp in spans:
         if canvas is not None and (canvas[0] <= sp.cx <= canvas[2] and canvas[1] <= sp.cy <= canvas[3]):
             continue
         tl = sp.text.lower()
-        if "beam" in tl or "stage" in tl or "step" in tl:
+        if any(k in tl for k in ("beam", "stage", "step", "fwhm", "probe", "mrad", "spot", "current", "fov", "aperture")):
             continue
         t_clean = sp.text.replace("\u2212", "-").replace("\u2013", "-").replace("\u2014", "-")
-        m = re.search(r"([+-]?\d+(?:\.\d+)?)\s*(nm|µm|μm|um)", t_clean, flags=re.IGNORECASE)
+        # Reject stage X/Y merged readouts like 'x 346.4 nm y 200.0 nm'
+        if re.search(r"\bx\s*[+-]?\d", tl) and re.search(r"\by\s*[+-]?\d", tl):
+            continue
+        m = re.search(r"([+-]?\d+(?:\.\d+)?)\s*(nm|µm|μm|um)\b", t_clean, flags=re.IGNORECASE)
         if not m:
             continue
         val = float(m.group(1))
         u = m.group(2).lower().replace("μ", "µ")
         nm = val * (1e3 if u in ("µm", "um") else 1.0)
-        if focus_anchors:
-            dist = min(abs(sp.cx - a.cx) + 2.0 * abs(sp.cy - a.cy) for a in focus_anchors)
-            if dist < 280:
-                candidates.append((dist, nm))
-        else:
-            candidates.append((500.0, nm))
+        dist = min(abs(sp.cx - a.cx) + 2.0 * abs(sp.cy - a.cy) for a in focus_anchors)
+        if dist < 240:
+            candidates.append((dist, nm))
     if not candidates:
         return None
     candidates.sort(key=lambda x: x[0])
@@ -170,7 +221,9 @@ def parse_sem_hfw_um_from_spans(spans: list[OCRSpan]) -> float | None:
     return None
 
 
-def parse_stage_um_from_spans(spans: list[OCRSpan], instrument: str) -> tuple[float, float] | None:
+def parse_stage_um_from_spans(
+    spans: list[OCRSpan], instrument: str, *, allow_unanchored: bool = False
+) -> tuple[float, float] | None:
     """Extract stage (X, Y) in µm from Stage/Goniometer panel or status bar OCR spans."""
     if instrument == "SEM":
         # Match 'Stage 65.000, 65.000 mm' or '65.000, 65.000 mm'
@@ -193,10 +246,29 @@ def parse_stage_um_from_spans(spans: list[OCRSpan], instrument: str) -> tuple[fl
             return candidates[0][1], candidates[0][2]
         return None
 
-    # TEM: Look for Stage/Goniometer X and Y values in µm or nm (handles merged OCR like 'x346.4 nmy200.0 nm')
+    # TEM: Require Stage/Goniometer/CompuStage/Tilt anchor (or tight crop via allow_unanchored)
+    # so we NEVER confuse Stigmator/Alignment '0 nm 0 nm' or STEM 'probe FWHM 20.7 nm · defocus -429 nm' with Stage!
+    anchors = [
+        s
+        for s in spans
+        if re.search(r"stage|goniometer|compustage|tilt\s*x|tilt\s*y|x\s*/\s*y\s*[µμu]m", s.text, flags=re.IGNORECASE)
+    ]
+
+    def _near_stage_anchor(sp: OCRSpan) -> bool:
+        if allow_unanchored:
+            return True
+        tl = sp.text.lower()
+        if "stage" in tl or "goniometer" in tl:
+            return True
+        if not anchors:
+            return False
+        return any(abs(sp.cx - a.cx) <= 230 and -120 <= (sp.cy - a.cy) <= 260 for a in anchors)
+
     for sp in spans:
         tl = sp.text.lower()
-        if "beam" in tl or "step" in tl:
+        if any(k in tl for k in ("beam", "step", "fwhm", "defocus", "probe", "stigm", "shift", "mrad", "aperture")):
+            continue
+        if not _near_stage_anchor(sp):
             continue
         t_clean = sp.text.replace("\u2212", "-").replace("\u2013", "-").replace("\u2014", "-")
         ms = re.findall(r"([+-]?\d+(?:\.\d+)?)\s*(nm|µm|μm|um)", t_clean, flags=re.IGNORECASE)
@@ -206,14 +278,17 @@ def parse_stage_um_from_spans(spans: list[OCRSpan], instrument: str) -> tuple[fl
                 u = u_s.lower().replace("μ", "µ")
                 vals.append(float(v_s) * (1e-3 if u == "nm" else 1.0))
             return vals[0], vals[1]
+
     # Separate X and Y lines near Stage / Goniometer anchor
-    anchors = [s for s in spans if re.search(r"\b(?:stage|goniometer)\b", s.text, flags=re.IGNORECASE)]
     if anchors:
         ax, ay = anchors[0].cx, anchors[0].cy
         x_val: float | None = None
         y_val: float | None = None
         for sp in spans:
-            if abs(sp.cx - ax) > 220 or not (-20 <= sp.cy - ay <= 260):
+            if abs(sp.cx - ax) > 220 or not (-60 <= sp.cy - ay <= 260):
+                continue
+            tl = sp.text.lower()
+            if any(k in tl for k in ("tilt", "stigm", "shift", "fwhm", "defocus")):
                 continue
             mx = re.search(r"\bX\s*[=:]?\s*([+-]?\d+(?:\.\d+)?)\s*(nm|µm|μm|um)?", sp.text, flags=re.IGNORECASE)
             if mx and x_val is None:
@@ -272,7 +347,7 @@ def read_stage_um_in_region(rgb: np.ndarray, center_xy: tuple[float, float], hal
         sp_list = run_ocr(img_try, min_score=0.18)
         if not sp_list:
             continue
-        res = parse_stage_um_from_spans(sp_list, "TEM")
+        res = parse_stage_um_from_spans(sp_list, "TEM", allow_unanchored=True)
         if res is not None:
             return res
         # Join horizontally split spans on the same row (e.g. 'X 413.2' + 'nm y -402.4 nm')
