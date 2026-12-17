@@ -205,7 +205,7 @@ class ScopeController:
         invalidate_controls(screen)
         return screen.screenshot()
 
-    def _scroll_column_for_panel(self, screen, info: dict[str, Any], panel_kind: str) -> np.ndarray:
+    def _scroll_column_for_panel_ex(self, screen, info: dict[str, Any], panel_kind: str) -> tuple[np.ndarray, bool]:
         """In Level 1 (tall docked column(s)), scan every non-gallery control column until panel_kind appears."""
         rgb = screen.screenshot()
         inst = info.get("instrument", "TEM")
@@ -238,7 +238,7 @@ class ScopeController:
         # Check if already visible in ANY non-gallery control column
         for x0, x1, _ in cols:
             if panel_visible_in(rgb, x0, x1):
-                return rgb
+                return rgb, True
 
         # Scan each control column top-to-bottom (stops immediately if bottom reached!)
         for x0, x1, col_x in cols:
@@ -247,7 +247,7 @@ class ScopeController:
             invalidate_controls(screen)
             rgb = screen.screenshot()
             if panel_visible_in(rgb, x0, x1):
-                return rgb
+                return rgb, True
 
             for _ in range(10):
                 prev_col = rgb[60 : h - 40, x0:x1].astype(np.float32)
@@ -256,10 +256,14 @@ class ScopeController:
                 invalidate_controls(screen)
                 rgb = screen.screenshot()
                 if panel_visible_in(rgb, x0, x1):
-                    return rgb
+                    return rgb, True
                 cur_col = rgb[60 : h - 40, x0:x1].astype(np.float32)
                 if float(np.mean(np.abs(cur_col - prev_col))) < 0.4:
                     break
+        return rgb, False
+
+    def _scroll_column_for_panel(self, screen, info: dict[str, Any], panel_kind: str) -> np.ndarray:
+        rgb, _ = self._scroll_column_for_panel_ex(screen, info, panel_kind)
         return rgb
 
     def _get_live_crop(self, screen, info: dict[str, Any]) -> tuple[np.ndarray, list[float]]:
@@ -630,11 +634,12 @@ class ScopeController:
         return False
 
     def _click_workset_tab_if_present(self, screen, info: dict[str, Any], panel_kind: str) -> bool:
-        """On Level 1 tabbed TEM skins (e.g. TFS Setup|Search|Tune|Camera), click the tab owning panel_kind."""
+        """On Level 1 tabbed TEM skins (e.g. TFS Setup|Search|Tune|Camera on left OR right), click the tab owning panel_kind."""
         if info.get("instrument") != "TEM" or info.get("level", 1) >= 2:
             return False
         rgb = screen.screenshot()
-        tab_spans = run_ocr(rgb, roi=(0, 44, 420, 96), min_score=0.30)
+        w = rgb.shape[1]
+        tab_spans = run_ocr(rgb, roi=(0, 44, w, 102), min_score=0.30)
         tab_map: dict[str, tuple[float, float]] = {}
         for sp in tab_spans:
             tl = sp.text.strip().lower()
@@ -653,13 +658,13 @@ class ScopeController:
             "illum": ["tune", "search", "setup"],
         }.get(panel_kind, ["search", "tune"])
         kw = {
-            "beam": [r"valve", r"beam\s*settings", r"gun"],
-            "gun": [r"valve", r"beam\s*settings", r"gun"],
-            "camera": [r"acquire", r"camera", r"exposure"],
+            "beam": [r"valve", r"beam\s*settings"],
+            "gun": [r"valve", r"beam\s*settings"],
+            "camera": [r"acquire", r"camera\s*view", r"exposure"],
             "mag": [r"magnif", r"\+\s*mag", r"-\s*mag"],
             "stage": [r"stage", r"goniometer"],
-            "focus": [r"focus", r"defocus"],
-            "illum": [r"intens", r"bright", r"c2", r"spot\s*size", r"illum"],
+            "focus": [r"defocus", r"eucentric", r"coarse"],
+            "illum": [r"intens", r"bright", r"c2\s*\(beam", r"spot\s*size", r"illum"],
         }.get(panel_kind, [panel_kind])
         clicked_any = False
         for tname in wanted_order:
@@ -669,7 +674,8 @@ class ScopeController:
                 screen.wait(0.45)
                 invalidate_controls(screen)
                 clicked_any = True
-                if find_ocr_matches(run_ocr(screen.screenshot(), roi=(0, 92, 420, 960), min_score=0.35), kw):
+                rx0, rx1 = (0, 420) if tx < w * 0.5 else (w - 420, w)
+                if find_ocr_matches(run_ocr(screen.screenshot(), roi=(rx0, 92, rx1, 960), min_score=0.35), kw):
                     return True
         return clicked_any
 
@@ -677,15 +683,19 @@ class ScopeController:
         """Bring panel_kind into view on BOTH Level 1 and Level 2.
 
         - Level 2: clear obstructing floating panels, then open via View menu.
-        - Level 1: switch work-set tab if tabbed TEM skin, try View menu, and scroll docked sidebar if needed.
+        - Level 1: switch work-set tab if tabbed TEM skin; scroll docked control columns FIRST
+          so we NEVER accidentally toggle an already-open Level 1 panel OFF via View -> ...;
+          only open via View menu if the panel is genuinely absent from all docked columns.
         """
         if info.get("level", 1) >= 2:
             self.clear_floating_obstructions(screen)
             self.open_panel(screen, info, panel_kind)
             return screen.screenshot()
-        # Level 1: switch work-set tab first on tabbed TEM interfaces (TFS Setup|Search|Tune|Camera)
         if self._click_workset_tab_if_present(screen, info, panel_kind):
             return self._scroll_column_for_panel(screen, info, panel_kind)
+        rgb, found = self._scroll_column_for_panel_ex(screen, info, panel_kind)
+        if found:
+            return rgb
         self.open_panel(screen, info, panel_kind)
         return self._scroll_column_for_panel(screen, info, panel_kind)
 
