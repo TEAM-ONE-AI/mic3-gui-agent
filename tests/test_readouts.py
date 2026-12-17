@@ -79,3 +79,12 @@ def test_tem_rejects_stem_and_alignment_distractors():
     ]
     assert parse_mag_from_spans(spans_with_tem, "TEM", canvas) == 190000.0
     assert parse_tem_focus_nm_from_spans(spans_with_tem, canvas) == 2000.0
+
+    # Wide-row STEM panel ('STEM Mag =' on left, '26 kx' 230 px to the right) must also be rejected
+    wide_stem = [
+        _sp("STEM", 1320, 60),
+        _sp("STEM Mag =", 1320, 88),
+        _sp("26 kx", 1550, 88),
+        _sp("FOV 3.85 µm", 1320, 140),
+    ]
+    assert parse_mag_from_spans(wide_stem, "TEM", [300.0, 90.0, 1290.0, 940.0]) is None

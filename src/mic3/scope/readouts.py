@@ -58,15 +58,18 @@ def _is_stem_mag_span(sp: OCRSpan, spans: list[OCRSpan], canvas: list[float] | N
     for other in spans:
         if other is sp:
             continue
-        if abs(other.cx - sp.cx) > 170:
+        if abs(other.cx - sp.cx) > 270:
             continue
         ol = other.text.lower()
         dy = other.cy - sp.cy  # positive means `other` is below `sp`
-        # 'Scan Control' header sits ~15-75 px directly above STEM 'Mag 26 kx'
-        if -75 <= dy <= -8 and re.search(r"scan\s*control|stem\s*imaging", ol):
+        # Same-row 'STEM Mag =' on left paired with '26 kx' on right (up to ~260 px wide)
+        if abs(dy) <= 22 and re.search(r"stem\s*mag|^\s*stem\s*$", ol):
             return True
-        # 'FOV 3.85 µm' or 'Camera length' sits ~10-95 px directly below STEM 'Mag 26 kx'
-        if 8 <= dy <= 95 and re.search(r"\bfov\b|camera\s*length", ol):
+        # 'Scan Control' or 'STEM' header sits ~12-75 px directly above STEM 'Mag 26 kx'
+        if -75 <= dy <= -8 and re.search(r"scan\s*control|stem\s*imaging|^\s*stem\s*$", ol):
+            return True
+        # 'FOV 3.85 µm', '− STEM Mag', or 'Camera length' sits ~10-95 px directly below STEM 'Mag 26 kx'
+        if 8 <= dy <= 95 and re.search(r"\bfov\b|camera\s*length|stem\s*mag", ol):
             return True
     return False
 

@@ -218,19 +218,20 @@ class ScopeController:
         kw_map = {
             "TEM": {
                 "beam": [r"column\s*valve", r"col\.?\s*valve", r"open/close", r"\bvalve\b", r"beam\s*on", r"beam\s*settings"],
-                "camera": [r"\bacquire\b", r"screen\s*down", r"screen\s*up", r"camera\s*view", r"exposure", r"binning"],
+                # CRITICAL: never match bare 'Acquire' inside the EDS panel!
+                "camera": [r"screen\s*down", r"screen\s*up", r"screen\s*in", r"screen\s*out", r"camera\s*view", r"camera\s*control", r"exposure", r"binning", r"live\s*fft"],
                 "mag": [r"magnif", r"\+\s*mag", r"-\s*mag", r"\bsa\b.*\bmh\b"],
                 # CRITICAL: never match STEM Scan Control 'probe FWHM ... defocus -429 nm' or 'Focus Size'!
                 "focus": [r"^defocus$", r"c10\s*\(defocus\)", r"obj\.?\s*focus", r"eucentric\s*focus", r"\beucentric\b", r"std\s*focus"],
-                # CRITICAL: never match display 'Main image -> Brightness' or Alignment 'BRIGHT'!
-                "illum": [r"\billum", r"c2\s*\(beam", r"spot\s*size", r"condens", r"beam\s*size", r"beam\s*diam", r"^intensity$", r"intensity\s*/", r"^probe$"],
+                # CRITICAL: never match display 'Main image -> Brightness', Alignment 'BRIGHT', or Adjust 'Illumination Shift'!
+                "illum": [r"illum\w*\s*(?:area|size|diam|beam)", r"[+\-−]\s*illum", r"c2\s*\(beam", r"spot\s*size", r"condens", r"beam\s*size", r"beam\s*diam", r"^intensity$", r"intensity\s*/", r"^probe$"],
                 "stage": [r"stage", r"goniometer", r"tilt\s*x", r"stage\s*neutral"],
             },
             "SEM": {
                 "gun": [r"gun\s*valve", r"col\.?\s*chamber", r"\bvalve\b", r"electron\s*beam", r"hv\s*/\s*emission", r"^gun$"],
                 "scan": [r"scan\s*speed", r"\bphoto\b", r"\bfreeze\b", r"\bcapture\b"],
                 "mag": [r"magnif", r"view\s*field", r"image\s*width", r"\bhfw\b", r"mag\s*x2"],
-                "focus": [r"focus\s*/\s*stigm", r"wd\s*&\s*focus", r"wd\s*\(mm\)", r"stigmator"],
+                "focus": [r"focus\s*/\s*stigm", r"wd\s*&\s*focus", r"wd\s*&\s*z", r"\bwd\s*=", r"wd\s*\(mm\)", r"wd\s*[−\-+]", r"working\s*dist", r"stigmator", r"^focus$"],
                 "stage": [r"stage\s*nav", r"x\s*/\s*y\s*/\s*z", r"\btilt\b", r"stage"],
             },
         }
