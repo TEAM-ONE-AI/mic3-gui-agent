@@ -169,15 +169,15 @@ class ScopeController:
         inst = info.get("instrument", "TEM")
         kw_map = {
             "TEM": {
-                "beam": [r"column\s*valve", r"col\.?\s*valve", r"open/close", r"\bvalve\b", r"beam\s*on", r"\bgun\b", r"beam\s*settings"],
-                "camera": [r"\bacquire\b", r"screen\s*down", r"screen\s*up", r"\bcamera\b", r"exposure"],
+                "beam": [r"column\s*valve", r"col\.?\s*valve", r"open/close", r"\bvalve\b", r"beam\s*on", r"beam\s*settings"],
+                "camera": [r"\bacquire\b", r"screen\s*down", r"screen\s*up", r"camera\s*view", r"exposure", r"binning"],
                 "mag": [r"magnif", r"\+\s*mag", r"-\s*mag", r"\bsa\b.*\bmh\b"],
-                "focus": [r"\bdefocus\b", r"obj\s*focus", r"c10", r"std\s*focus", r"\bfocus\b"],
-                "illum": [r"illum", r"\bc2\b", r"bright", r"intens", r"\bprobe\b", r"spot\s*size", r"condens"],
+                "focus": [r"\bdefocus\b", r"obj\s*focus", r"eucentric\s*focus", r"std\s*focus", r"^focus$"],
+                "illum": [r"illum", r"c2\s*\(beam", r"bright", r"intens", r"spot\s*size", r"condens", r"^probe$"],
                 "stage": [r"\bstage\b", r"goniometer", r"tilt\s*x", r"stage\s*neutral"],
             },
             "SEM": {
-                "gun": [r"gun\s*valve", r"col\.?\s*chamber", r"\bvalve\b", r"electron\s*beam", r"hv\s*/\s*emission", r"\bgun\b"],
+                "gun": [r"gun\s*valve", r"col\.?\s*chamber", r"\bvalve\b", r"electron\s*beam", r"hv\s*/\s*emission", r"^gun$"],
                 "scan": [r"scan\s*speed", r"\bphoto\b", r"\bfreeze\b", r"\bcapture\b"],
                 "mag": [r"magnif", r"view\s*field", r"image\s*width", r"\bhfw\b", r"mag\s*x2"],
                 "focus": [r"focus\s*/\s*stigm", r"wd\s*&\s*focus", r"wd\s*\(mm\)", r"stigmator"],
@@ -187,28 +187,32 @@ class ScopeController:
         pats = kw_map.get(inst, {}).get(panel_kind, [panel_kind])
 
         def panel_visible(img: np.ndarray) -> bool:
-            # Exclude the bottom 180 px so a panel header clipped at the very bottom triggers scrolling its controls into view
-            spans = run_ocr(img, roi=(x0, 60, x1, max(120, h - 180)), min_score=0.35)
+            # Exclude bottom 150 px so headers clipped at the bottom edge (or behind Pop-up panel bar) scroll cleanly into view
+            spans = run_ocr(img, roi=(x0, 60, x1, max(120, h - 150)), min_score=0.35)
             return bool(find_ocr_matches(spans, pats))
 
         if panel_visible(rgb):
             return rgb
 
-        # Scroll to top of column, then scan downward in 600px steps across the full docked column height
-        screen.scroll(col_x, h * 0.5, dy=-3000)
+        # Scroll to top of column, then scan downward in 550px steps across the full docked column height (stop if at bottom)
+        screen.scroll(col_x, h * 0.5, dy=-5000)
         screen.wait(0.30)
         invalidate_controls(screen)
         rgb = screen.screenshot()
         if panel_visible(rgb):
             return rgb
 
-        for _ in range(5):
-            screen.scroll(col_x, h * 0.5, dy=600)
+        for _ in range(10):
+            prev_col = rgb[60 : h - 40, x0:x1].astype(np.float32)
+            screen.scroll(col_x, h * 0.5, dy=550)
             screen.wait(0.30)
             invalidate_controls(screen)
             rgb = screen.screenshot()
             if panel_visible(rgb):
                 return rgb
+            cur_col = rgb[60 : h - 40, x0:x1].astype(np.float32)
+            if float(np.mean(np.abs(cur_col - prev_col))) < 0.4:
+                break
         return rgb
 
     def _get_live_crop(self, screen, info: dict[str, Any]) -> tuple[np.ndarray, list[float]]:
@@ -847,15 +851,15 @@ class ScopeController:
         ocr_pats = (
             [r"^acquire$", r"^capture$", r"^photo$", r"^grab$"]
             if inst == "SEM"
-            else [r"^acquire$", r"^capture$", r"^record$", r"^grab$"]
+            else [r"^acquire$", r"^capture$", r"^grab$"]
         )
         desc = (
             "The primary image acquisition button that captures an image into the SEM gallery "
             "(labeled e.g. 'Acquire', 'Photo', 'Capture', 'Grab' — NOT 'Live', NOT 'Freeze', NOT 'Run'). "
             "On SEM there is often an orange 'Acquire' button directly below the live image, or 'PHOTO'/'Capture' in the Scan panel."
             if inst == "SEM"
-            else "The TEM camera Acquire/Save/Grab button inside the Camera panel or top toolbar that captures an image into the gallery "
-            "(labeled e.g. 'Acquire', 'Grab', 'Save', 'Capture', 'Record' — NOT 'Live', NOT 'Run', NOT 'FFT')."
+            else "The TEM camera Acquire/Save/Grab button inside the TEM Camera panel or top toolbar that captures an image into the gallery "
+            "(labeled e.g. 'Acquire', 'Grab', 'Save', 'Capture' — NEVER pick STEM Scan Control 'Record', NOT 'Live', NOT 'Run', NOT 'FFT')."
         )
         panel_kind = "scan" if inst == "SEM" else "camera"
 
