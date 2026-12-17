@@ -83,7 +83,7 @@ PANEL_VIEW_PATTERNS: dict[str, dict[str, list[str]]] = {
         "camera": [r"camera", r"acquire", r"capture", r"record"],
         "mag": [r"magnif", r"\bmag\b"],
         "focus": [r"^focus$", r"obj\s*focus", r"defocus"],
-        "illum": [r"intensity", r"spot\s*size", r"illum", r"bright", r"condens", r"^probe$"],
+        "illum": [r"intensity", r"spot\s*size", r"illum", r"luminat", r"bright", r"condens", r"^probe$"],
         "stage": [r"goniometer", r"\bstage\b", r"compustage"],
         "status": [r"information", r"status"],
     },
@@ -208,7 +208,9 @@ class ScopeController:
         invalidate_controls(screen)
         return screen.screenshot()
 
-    def _scroll_column_for_panel_ex(self, screen, info: dict[str, Any], panel_kind: str) -> tuple[np.ndarray, bool]:
+    def _scroll_column_for_panel_ex(
+        self, screen, info: dict[str, Any], panel_kind: str, *, skip_current: bool = False
+    ) -> tuple[np.ndarray, bool]:
         """In Level 1 (tall docked column(s)), scan every non-gallery control column until panel_kind appears."""
         rgb = screen.screenshot()
         inst = info.get("instrument", "TEM")
@@ -275,11 +277,24 @@ class ScopeController:
                 return screen.screenshot()
             return img
 
-        # Check if already visible in ANY non-gallery control column
-        for x0, x1, col_x in cols:
-            my = panel_match_y(rgb, x0, x1)
-            if my is not None:
-                return nudge_if_low(rgb, col_x, my), True
+        # Check if already visible in ANY non-gallery control column (unless caller already confirmed current view lacks it!)
+        if not skip_current:
+            for x0, x1, col_x in cols:
+                my = panel_match_y(rgb, x0, x1)
+                if my is not None:
+                    return nudge_if_low(rgb, col_x, my), True
+
+        # If skip_current=True, first scroll down from the current position to get past any decoy panel!
+        if skip_current:
+            x0, x1, col_x = cols[0]
+            prev_col = rgb[60 : h - 40, x0:x1].astype(np.float32)
+            screen.scroll(col_x, h * 0.5, dy=520)
+            screen.wait(0.30)
+            invalidate_controls(screen)
+            rgb2 = screen.screenshot()
+            cur_col = rgb2[60 : h - 40, x0:x1].astype(np.float32)
+            if float(np.mean(np.abs(cur_col - prev_col))) >= 0.5:
+                return rgb2, True
 
         # Scan each control column top-to-bottom (stops immediately if bottom reached!)
         for x0, x1, col_x in cols:
@@ -287,9 +302,10 @@ class ScopeController:
             screen.wait(0.30)
             invalidate_controls(screen)
             rgb = screen.screenshot()
-            my = panel_match_y(rgb, x0, x1)
-            if my is not None:
-                return nudge_if_low(rgb, col_x, my), True
+            if not skip_current:
+                my = panel_match_y(rgb, x0, x1)
+                if my is not None:
+                    return nudge_if_low(rgb, col_x, my), True
 
             for _ in range(10):
                 prev_col = rgb[60 : h - 40, x0:x1].astype(np.float32)
@@ -517,7 +533,17 @@ class ScopeController:
                     rgb = screen.screenshot()
                     continue
                 elif st == "open_panel":
-                    rgb = self._reveal_panel(screen, info, panel_kind)
+                    prev_rgb = rgb
+                    rgb = self._reveal_panel(screen, info, panel_kind, skip_current=(attempt >= 1))
+                    if (
+                        info.get("level", 1) < 2
+                        and float(np.mean(np.abs(rgb.astype(np.float32) - prev_rgb.astype(np.float32)))) < 0.6
+                    ):
+                        # Current view did not change (decoy OCR match!) -> force scroll down or open via View menu!
+                        rgb = self._reveal_panel(screen, info, panel_kind, skip_current=True)
+                        if float(np.mean(np.abs(rgb.astype(np.float32) - prev_rgb.astype(np.float32)))) < 0.6:
+                            self.open_panel(screen, info, panel_kind)
+                            rgb = screen.screenshot()
                     continue
                 elif st == "scroll":
                     col_x = self._detect_docked_column_x(rgb, inst=info.get("instrument", "TEM"), hint_x=ans.get("scroll_x"))
@@ -652,7 +678,16 @@ class ScopeController:
                     rgb = screen.screenshot()
                     continue
                 elif status == "open_panel":
-                    rgb = self._reveal_panel(screen, info, panel_kind)
+                    prev_rgb = rgb
+                    rgb = self._reveal_panel(screen, info, panel_kind, skip_current=(attempt >= 1))
+                    if (
+                        info.get("level", 1) < 2
+                        and float(np.mean(np.abs(rgb.astype(np.float32) - prev_rgb.astype(np.float32)))) < 0.6
+                    ):
+                        rgb = self._reveal_panel(screen, info, panel_kind, skip_current=True)
+                        if float(np.mean(np.abs(rgb.astype(np.float32) - prev_rgb.astype(np.float32)))) < 0.6:
+                            self.open_panel(screen, info, panel_kind)
+                            rgb = screen.screenshot()
                     continue
                 elif status == "scroll":
                     col_x = self._detect_docked_column_x(rgb)
@@ -722,7 +757,9 @@ class ScopeController:
                     return True
         return clicked_any
 
-    def _reveal_panel(self, screen, info: dict[str, Any], panel_kind: str) -> np.ndarray:
+    def _reveal_panel(
+        self, screen, info: dict[str, Any], panel_kind: str, *, skip_current: bool = False
+    ) -> np.ndarray:
         """Bring panel_kind into view on BOTH Level 1 and Level 2.
 
         - Level 2: clear obstructing floating panels, then open via View menu.
@@ -734,9 +771,9 @@ class ScopeController:
             self.clear_floating_obstructions(screen)
             self.open_panel(screen, info, panel_kind)
             return screen.screenshot()
-        if self._click_workset_tab_if_present(screen, info, panel_kind):
+        if not skip_current and self._click_workset_tab_if_present(screen, info, panel_kind):
             return self._scroll_column_for_panel(screen, info, panel_kind)
-        rgb, found = self._scroll_column_for_panel_ex(screen, info, panel_kind)
+        rgb, found = self._scroll_column_for_panel_ex(screen, info, panel_kind, skip_current=skip_current)
         if found:
             return rgb
         self.open_panel(screen, info, panel_kind)
@@ -1512,49 +1549,51 @@ class ScopeController:
 
         # Open-loop fallback when high-mag bright beam washes out the white HUD '... beam' text!
         if before_nm is None:
-            pts = self._locate_group(
-                screen,
-                info,
-                "tem_beam",
-                ["btn_a", "btn_b"],
-                (
-                    "In the TEM Probe / Illumination / Intensity / Brightness panel (opened via View -> Intensity / Spot size), "
-                    "find the row labeled 'C2 (beam size)', 'Intensity', 'Brightness', or 'Illumination' "
-                    "(CRITICAL: do NOT pick the 'Spot' row and do NOT pick display 'Main image -> Brightness'!). "
-                    "Locate its two adjustment buttons: 'btn_a' ('+' / '+ Illum.' / '▲' / '>') and 'btn_b' ('-' / '- Illum.' / '▼' / '<'). "
-                    "If this panel is not visible, return status='open_panel'."
-                ),
-                "illum",
-            )
-            if not pts:
+            for ol_try in range(2):
+                pts = self._locate_group(
+                    screen,
+                    info,
+                    "tem_beam",
+                    ["btn_a", "btn_b"],
+                    (
+                        "In the TEM Probe / Illumination / Intensity / Brightness panel (opened via View -> Intensity / Spot size), "
+                        "find the row labeled 'C2 (beam size)', 'Intensity', 'Brightness', or 'Illumination' "
+                        "(CRITICAL: do NOT pick the 'Spot' row and do NOT pick display 'Main image -> Brightness'!). "
+                        "Locate its two adjustment buttons: 'btn_a' ('+' / '+ Illum.' / '▲' / '>') and 'btn_b' ('-' / '- Illum.' / '▼' / '<'). "
+                        "If this panel is not visible, return status='open_panel'."
+                    ),
+                    "illum",
+                )
+                if not pts:
+                    return
+                c0, _ = self._get_live_crop(screen, info)
+                area0 = float(np.mean(c0 > 70))
+                mean0 = float(np.mean(c0))
+                screen.click(pts["btn_a"][0], pts["btn_a"][1])
+                screen.wait(0.60)
+                c1, _ = self._get_live_crop(screen, info)
+                area1 = float(np.mean(c1 > 70))
+                mean1 = float(np.mean(c1))
+                # If clicking btn_a produced zero visual change on live view, retry once after revealing illum panel!
+                if abs(area1 - area0) < 0.004 and abs(mean1 - mean0) < 0.8 and ol_try == 0:
+                    invalidate_controls(screen)
+                    self._reveal_panel(screen, info, "illum", skip_current=True)
+                    continue
+                if abs(area1 - area0) >= 0.015:
+                    inc_k, dec_k = ("btn_a", "btn_b") if area1 > area0 else ("btn_b", "btn_a")
+                elif abs(mean1 - mean0) >= 2.0:
+                    # Verified empirically on TEM twins: expanding beam increases illuminated fraction & mean intensity
+                    inc_k, dec_k = ("btn_a", "btn_b") if mean1 > mean0 else ("btn_b", "btn_a")
+                else:
+                    # Default TEM convention: '+' / '>' (btn_a) expands beam, '-' / '<' (btn_b) shrinks beam
+                    inc_k, dec_k = "btn_a", "btn_b"
+                want_k = inc_k if float(factor) > 1.0 else dec_k
+                n_steps = max(1, int(round(abs(math.log(float(factor))) / math.log(1.28))))
+                rem = (n_steps - 1) if want_k == "btn_a" else (n_steps + 1)
+                for _ in range(max(0, rem)):
+                    screen.click(pts[want_k][0], pts[want_k][1])
+                    screen.wait(0.45)
                 return
-            # Self-calibrate polarity using 1 click + live micrograph physics (beam area / mean flux density)!
-            # Expanding beam increases bright area & lowers flux density (mean intensity); shrinking does the opposite.
-            c0, _ = self._get_live_crop(screen, info)
-            area0 = float(np.mean(c0 > 70))
-            mean0 = float(np.mean(c0))
-            screen.click(pts["btn_a"][0], pts["btn_a"][1])
-            screen.wait(0.60)
-            # Check if HUD readout just became readable after click 1!
-            after_hud = self.read_beam_nm(screen, info)
-            c1, _ = self._get_live_crop(screen, info)
-            area1 = float(np.mean(c1 > 70))
-            mean1 = float(np.mean(c1))
-            if abs(area1 - area0) >= 0.015:
-                inc_k, dec_k = ("btn_a", "btn_b") if area1 > area0 else ("btn_b", "btn_a")
-            elif abs(mean1 - mean0) >= 2.0:
-                # Verified empirically on TEM twins: expanding beam increases illuminated fraction & mean intensity
-                inc_k, dec_k = ("btn_a", "btn_b") if mean1 > mean0 else ("btn_b", "btn_a")
-            else:
-                # Default TEM convention: '+' / '>' (btn_a) expands beam, '-' / '<' (btn_b) shrinks beam
-                inc_k, dec_k = "btn_a", "btn_b"
-            want_k = inc_k if float(factor) > 1.0 else dec_k
-            n_steps = max(1, int(round(abs(math.log(float(factor))) / math.log(1.28))))
-            # Account for the 1 calibration click we just sent on btn_a
-            rem = (n_steps - 1) if want_k == "btn_a" else (n_steps + 1)
-            for _ in range(max(0, rem)):
-                screen.click(pts[want_k][0], pts[want_k][1])
-                screen.wait(0.45)
             return
 
         target_nm = before_nm * float(factor)
