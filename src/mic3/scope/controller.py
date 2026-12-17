@@ -142,19 +142,62 @@ class ScopeController:
             return True
         return False
 
-    def _detect_docked_column_x(self, rgb: np.ndarray) -> float:
-        """Return x coordinate inside the docked control column (left ~140 or right ~1460), NEVER inside gallery or live view."""
+    def _detect_control_columns(self, rgb: np.ndarray, inst: str = "TEM") -> list[tuple[int, int, float]]:
+        """Return all docked control columns [(x0, x1, scroll_x), ...] outside the live canvas, excluding gallery panes.
+
+        Handles single-sidebar (left or right), dual-side (left + right), AND double-wide left/right sidebars
+        (e.g. canvas[0] = 619 px with two 300 px columns side by side).
+        """
         h, w = rgb.shape[:2]
-        # Compare UI text density in the leftmost 290px strip vs rightmost 290px strip (below menu bar, above status bar)
-        left_spans = run_ocr(rgb, roi=(0, 70, 290, h - 45), min_score=0.35)
-        right_spans = run_ocr(rgb, roi=(w - 290, 70, w, h - 45), min_score=0.35)
-        # Filter out gallery empty placeholder text ('Nothing acquired yet...')
-        left_n = sum(1 for s in left_spans if "nothing acquired" not in s.text.lower() and "captured images" not in s.text.lower() and "thumbnails" not in s.text.lower())
-        right_n = sum(1 for s in right_spans if "nothing acquired" not in s.text.lower() and "captured images" not in s.text.lower() and "thumbnails" not in s.text.lower())
-        return 145.0 if left_n >= right_n else float(w - 145)
+        canvas = detect_live_canvas(rgb, instrument=inst)
+        candidates: list[tuple[int, int]] = []
+        if canvas is not None:
+            left_w = int(canvas[0])
+            right_x = int(canvas[2])
+            right_w = w - right_x
+            if left_w >= 500:
+                mid = left_w // 2
+                candidates.extend([(0, mid), (mid, left_w)])
+            elif left_w >= 180:
+                candidates.append((0, min(320, left_w)))
+            if right_w >= 500:
+                mid = right_x + right_w // 2
+                candidates.extend([(mid, w), (right_x, mid)])
+            elif right_w >= 180:
+                candidates.append((max(w - 320, right_x), w))
+        if not candidates:
+            candidates = [(0, 310), (w - 310, w)]
+
+        cols: list[tuple[int, int, float, int]] = []
+        for x0, x1 in candidates:
+            top_spans = run_ocr(rgb, roi=(x0, 60, x1, 210), min_score=0.35)
+            is_gallery = any(
+                any(g in s.text.lower() for g in ("captured images", "image gallery", "acquired images", "nothing acquired"))
+                for s in top_spans
+            )
+            if is_gallery:
+                continue
+            body_spans = run_ocr(rgb, roi=(x0, 70, x1, h - 45), min_score=0.35)
+            n_txt = len(body_spans)
+            if n_txt >= 1:
+                cols.append((x0, x1, 0.5 * (x0 + x1), n_txt))
+
+        if not cols:
+            return [(0, 310, 145.0), (w - 310, w, float(w - 145))]
+        cols.sort(key=lambda c: -c[3])
+        return [(c[0], c[1], c[2]) for c in cols]
+
+    def _detect_docked_column_x(self, rgb: np.ndarray, inst: str = "TEM", hint_x: float | None = None) -> float:
+        """Return x coordinate inside a docked control column, NEVER inside gallery or live view."""
+        cols = self._detect_control_columns(rgb, inst=inst)
+        if hint_x is not None:
+            for x0, x1, cx in cols:
+                if x0 <= hint_x <= x1:
+                    return float(hint_x)
+        return cols[0][2]
 
     def scroll_side_column(self, screen, rgb: np.ndarray, dy: int = 550) -> np.ndarray:
-        """Scroll whichever outer side column (left ~145 or right ~1455) holds the docked control panels."""
+        """Scroll whichever outer side column holds the docked control panels."""
         h = rgb.shape[0]
         col_x = self._detect_docked_column_x(rgb)
         screen.scroll(col_x, h * 0.5, dy=dy)
@@ -163,14 +206,12 @@ class ScopeController:
         return screen.screenshot()
 
     def _scroll_column_for_panel(self, screen, info: dict[str, Any], panel_kind: str) -> np.ndarray:
-        """In Level 1 (tall docked column), systematically scan top-to-bottom until panel_kind keywords appear in OCR."""
+        """In Level 1 (tall docked column(s)), scan every non-gallery control column until panel_kind appears."""
         rgb = screen.screenshot()
-        col_x = self._detect_docked_column_x(rgb)
-        x0 = 0 if col_x < 400 else rgb.shape[1] - 320
-        x1 = 320 if col_x < 400 else rgb.shape[1]
+        inst = info.get("instrument", "TEM")
+        cols = self._detect_control_columns(rgb, inst=inst)
         h = rgb.shape[0]
 
-        inst = info.get("instrument", "TEM")
         kw_map = {
             "TEM": {
                 "beam": [r"column\s*valve", r"col\.?\s*valve", r"open/close", r"\bvalve\b", r"beam\s*on", r"beam\s*settings"],
@@ -190,33 +231,35 @@ class ScopeController:
         }
         pats = kw_map.get(inst, {}).get(panel_kind, [panel_kind])
 
-        def panel_visible(img: np.ndarray) -> bool:
-            # Exclude bottom 150 px so headers clipped at the bottom edge (or behind Pop-up panel bar) scroll cleanly into view
-            spans = run_ocr(img, roi=(x0, 60, x1, max(120, h - 150)), min_score=0.35)
+        def panel_visible_in(img: np.ndarray, rx0: int, rx1: int) -> bool:
+            spans = run_ocr(img, roi=(rx0, 60, rx1, max(120, h - 150)), min_score=0.35)
             return bool(find_ocr_matches(spans, pats))
 
-        if panel_visible(rgb):
-            return rgb
+        # Check if already visible in ANY non-gallery control column
+        for x0, x1, _ in cols:
+            if panel_visible_in(rgb, x0, x1):
+                return rgb
 
-        # Scroll to top of column, then scan downward in 550px steps across the full docked column height (stop if at bottom)
-        screen.scroll(col_x, h * 0.5, dy=-5000)
-        screen.wait(0.30)
-        invalidate_controls(screen)
-        rgb = screen.screenshot()
-        if panel_visible(rgb):
-            return rgb
-
-        for _ in range(10):
-            prev_col = rgb[60 : h - 40, x0:x1].astype(np.float32)
-            screen.scroll(col_x, h * 0.5, dy=550)
+        # Scan each control column top-to-bottom (stops immediately if bottom reached!)
+        for x0, x1, col_x in cols:
+            screen.scroll(col_x, h * 0.5, dy=-5000)
             screen.wait(0.30)
             invalidate_controls(screen)
             rgb = screen.screenshot()
-            if panel_visible(rgb):
+            if panel_visible_in(rgb, x0, x1):
                 return rgb
-            cur_col = rgb[60 : h - 40, x0:x1].astype(np.float32)
-            if float(np.mean(np.abs(cur_col - prev_col))) < 0.4:
-                break
+
+            for _ in range(10):
+                prev_col = rgb[60 : h - 40, x0:x1].astype(np.float32)
+                screen.scroll(col_x, h * 0.5, dy=550)
+                screen.wait(0.30)
+                invalidate_controls(screen)
+                rgb = screen.screenshot()
+                if panel_visible_in(rgb, x0, x1):
+                    return rgb
+                cur_col = rgb[60 : h - 40, x0:x1].astype(np.float32)
+                if float(np.mean(np.abs(cur_col - prev_col))) < 0.4:
+                    break
         return rgb
 
     def _get_live_crop(self, screen, info: dict[str, Any]) -> tuple[np.ndarray, list[float]]:
@@ -430,7 +473,7 @@ class ScopeController:
                     rgb = self._reveal_panel(screen, info, panel_kind)
                     continue
                 elif st == "scroll":
-                    col_x = self._detect_docked_column_x(rgb)
+                    col_x = self._detect_docked_column_x(rgb, inst=info.get("instrument", "TEM"), hint_x=ans.get("scroll_x"))
                     sdy = float(ans.get("scroll_dy") or 550.0)
                     screen.scroll(col_x, 500.0, dy=sdy)
                     screen.wait(0.35)
