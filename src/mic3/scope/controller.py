@@ -15,7 +15,7 @@ from typing import Any
 import numpy as np
 from PIL import Image
 
-from mic3.scope.llm import ClaudeClient
+from mic3.scope.llm import ESCALATION_VISION_MODEL, ClaudeClient
 from mic3.scope.parser import detect_widgets_yolo
 from mic3.scope.perception import (
     OCRSpan,
@@ -241,6 +241,7 @@ class ScopeController:
         info: dict[str, Any],
         target_description: str,
         purpose: str = "locate_control",
+        escalate: bool = False,
     ) -> dict[str, Any] | None:
         if not self.llm.available():
             return None
@@ -268,8 +269,9 @@ class ScopeController:
             data, used_scale = self.llm.ask_vision_json(
                 rgb,
                 prompt,
+                model=(ESCALATION_VISION_MODEL if escalate else None),
                 max_tokens=640,
-                purpose=purpose,
+                purpose=(f"{purpose}_opus" if escalate else purpose),
                 max_width=max_w,
                 quality=82,
             )
@@ -402,7 +404,9 @@ class ScopeController:
 
         rgb = self.prepare_workspace(screen, info)
         for attempt in range(max_rounds):
-            ans = self._ask_claude_locate(rgb, info, claude_desc, purpose=f"locate_{cache_prefix}")
+            ans = self._ask_claude_locate(
+                rgb, info, claude_desc, purpose=f"locate_{cache_prefix}", escalate=(attempt >= 2)
+            )
             if ans:
                 st = ans.get("status", "")
                 ctrls = ans.get("controls") or {}
@@ -538,7 +542,9 @@ class ScopeController:
                     screen.wait(wait_after)
                     return True
 
-            ans = self._ask_claude_locate(rgb, info, claude_desc, purpose=f"locate_{control_key}")
+            ans = self._ask_claude_locate(
+                rgb, info, claude_desc, purpose=f"locate_{control_key}", escalate=(attempt >= 2)
+            )
             if ans:
                 status = ans.get("status", "")
                 ctrls = ans.get("controls") or {}

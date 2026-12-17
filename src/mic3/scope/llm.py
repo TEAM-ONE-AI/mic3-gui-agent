@@ -23,20 +23,31 @@ DEFAULT_AUTHORIZED_LIMIT_USD = 125.0  # $150 total minus $25 reserve
 
 # Prices in USD per 1M tokens: (input, output, cache_write, cache_read)
 MODEL_PRICING_PER_M: dict[str, tuple[float, float, float, float]] = {
+    "claude-haiku-5-5": (1.00, 5.00, 1.25, 0.10),
     "claude-haiku-4-5": (1.00, 5.00, 1.25, 0.10),
     "claude-3-5-haiku": (0.80, 4.00, 1.00, 0.08),
+    "claude-sonnet-5-5": (3.00, 15.00, 3.75, 0.30),
+    "claude-sonnet-5": (3.00, 15.00, 3.75, 0.30),
     "claude-sonnet-4-6": (3.00, 15.00, 3.75, 0.30),
     "claude-sonnet-4-5": (3.00, 15.00, 3.75, 0.30),
     "claude-sonnet-4": (3.00, 15.00, 3.75, 0.30),
     "claude-3-7-sonnet": (3.00, 15.00, 3.75, 0.30),
     "claude-3-5-sonnet": (3.00, 15.00, 3.75, 0.30),
+    "claude-opus-5-5": (15.00, 75.00, 18.75, 1.50),
+    "claude-opus-5": (15.00, 75.00, 18.75, 1.50),
+    "claude-opus-4-8": (15.00, 75.00, 18.75, 1.50),
+    "claude-opus-4-7": (15.00, 75.00, 18.75, 1.50),
     "claude-opus-4-6": (15.00, 75.00, 18.75, 1.50),
     "claude-opus-4-5": (15.00, 75.00, 18.75, 1.50),
     "claude-opus-4": (15.00, 75.00, 18.75, 1.50),
+    "claude-fable-5-2": (5.00, 25.00, 6.25, 0.50),
+    "claude-fable-5-1": (5.00, 25.00, 6.25, 0.50),
+    "claude-fable-5": (5.00, 25.00, 6.25, 0.50),
 }
 FALLBACK_PRICING_PER_M = (5.00, 25.00, 6.25, 0.50)
 
-DEFAULT_VISION_MODEL = os.environ.get("SCOPE_CLAUDE_MODEL", "claude-sonnet-4-6")
+DEFAULT_VISION_MODEL = os.environ.get("SCOPE_CLAUDE_MODEL", "claude-sonnet-5-5")
+ESCALATION_VISION_MODEL = os.environ.get("SCOPE_ESCALATION_MODEL", "claude-opus-5-5")
 
 
 class BudgetExceededError(RuntimeError):
