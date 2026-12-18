@@ -53,9 +53,9 @@ def main() -> None:
     ax2.axvline(0.0, color="#059669", linestyle="--", linewidth=1.2)
     ax2.plot(df_t36, lap36, "o-", color="#ea580c", lw=2.2, ms=4.5, label="Ceta Laplacian var (×10⁸)")
     ax2.annotate(
-        "Fresnel fringes vanish\n(Gaussian focus ≈ 0 nm)",
-        xy=(0, lap36[np.argmin(np.abs(df_t36))]),
-        xytext=(-2700, 3.65),
+        "Lowest sampled value\n(Δf = −197 nm)",
+        xy=(df_t36[np.argmin(lap36)], lap36.min()),
+        xytext=(-1600, 4.30),
         arrowprops=dict(arrowstyle="->", color="#059669", lw=1.3),
         fontsize=8.0,
         fontweight="bold",
@@ -69,7 +69,7 @@ def main() -> None:
         fontsize=8.0,
         color="#991b1b",
     )
-    ax2.set_title("(B) TEM 300 kV (36 kx) · Coherent BF\nPhase Contrast Minimizes at Δf = 0 nm", fontsize=10.5, fontweight="bold")
+    ax2.set_title("(B) TEM 300 kV (36 kx) · Coherent BF\nShallow Minimum Near Zero Defocus", fontsize=10.5, fontweight="bold")
     ax2.set_xlabel("True Defocus Δf (nm)", fontsize=9.5)
     ax2.set_ylabel("Raw Ceta Laplacian Variance (×10⁸)", fontsize=9.5)
     ax2.grid(True, alpha=0.25)
@@ -87,9 +87,9 @@ def main() -> None:
     ax3.plot(df_t190, std190, "s--", color="#059669", lw=1.8, ms=4.0, label="Intensity standard deviation")
     ax3.plot(df_t190, lap190, "^:", color="#dc2626", lw=1.9, ms=4.5, label="3×3 Laplacian variance")
     ax3.annotate(
-        "Envelope turnover\n(fools 3×3 Laplacian)",
+        "Laplacian\nturnover",
         xy=(3003, lap190[-1]),
-        xytext=(550, 0.52),
+        xytext=(1450, 0.22),
         arrowprops=dict(arrowstyle="->", color="#dc2626", lw=1.3),
         fontsize=8.0,
         color="#991b1b",

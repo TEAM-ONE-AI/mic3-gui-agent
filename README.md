@@ -8,7 +8,7 @@ See [SPEC.md](SPEC.md) for the scientific objective, evaluation rules, and compe
 **SCOPE** (`my_agent.py`, backed by `src/mic3/scope/`) is a single universal hybrid GUI agent that operates **three distinct electron microscopes** (`tem300`, `tem200`, `sem`) across randomized vendor-style interfaces (Level 1 docked/scrolled layouts and Level 2 obstructed floating/hidden-panel layouts) using **strictly the public `Screen` interface** (RGB screenshots + mouse/keyboard actions + task arguments — zero DOM, browser internals, twin APIs, or evaluation ground truth).
 
 ### Architecture (`src/mic3/scope/`)
-- **Semantic Vision Reasoning (`llm.py`)**: `claude-sonnet-5-5` with automatic `claude-opus-5-5` escalation on retries, guarded by a persistent file-locked API spend ledger (`runs/api_cost_ledger.jsonl`, `$125.00` hard cap reserving `$25` of the `$150` budget).
+- **Semantic Vision Reasoning (`llm.py`)**: `claude-sonnet-5-5` with automatic `claude-opus-5-5` escalation on retries, guarded by a persistent file-locked API spend ledger (`runs/api_cost_ledger.jsonl`, `$125.00` default spending limit reserving `$25` of the `$150` budget).
 - **Learned GUI Parser (`parser.py`)**: Custom **YOLOv11m** widget detector (`checkpoints/gui_detector/best.pt`, trained on 180 train / 30 val strictly disjoint practice layouts `seeds 10000..10929`; `mAP@50 = 0.977`, `mAP@50-95 = 0.947`) paired with RapidOCR + CRNN label extraction. On 30 paired validation screens, mean `score_parse` was 0.593 with the heuristic and 0.890 with the trained parser. See [per-screen scores](results/parser_validation.json).
 - **Workspace & Panel Manager (`window.py`, `controller.py`)**: Maximizes clipped desktop windows, clears obstructing floating panels via `Window -> Close floating panels`, opens hidden vendor panels via `View` menu semantic matching, navigates multi-column docked sidebars with decoy-rejection and scroll-progression guards, and snaps VLM coordinates onto exact YOLOv11m widget centers.
 - **Physics-Informed Closed-Loop Control (`physics.py`, `readouts.py`, `controller.py`)**:
@@ -49,7 +49,7 @@ source scripts/env.sh
 labcl-gpu-run --wait 600 .venv/bin/python scripts/train_gui_detector.py
 
 # 4. Summarize evaluation outputs & plot focus physics
-.venv/bin/python scripts/summarize_eval.py results/benchmarks/eval-l1-2026-final.json results/benchmarks/eval-l2-2026-final.json --out-fig runs/seed2026.png
+.venv/bin/python scripts/summarize_eval.py results/benchmarks/*.json
 .venv/bin/python scripts/plot_focus_physics.py
 ```
 
