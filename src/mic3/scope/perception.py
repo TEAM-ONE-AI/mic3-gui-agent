@@ -21,7 +21,7 @@ def get_ocr():
     if _OCR_ENGINE is None:
         from rapidocr_onnxruntime import RapidOCR
 
-        _OCR_ENGINE = RapidOCR()
+        _OCR_ENGINE = RapidOCR(intra_op_num_threads=4, inter_op_num_threads=1)
     return _OCR_ENGINE
 
 

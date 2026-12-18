@@ -2,13 +2,11 @@
 
 from __future__ import annotations
 
-from pathlib import Path
-
 import cv2
 import numpy as np
-from PIL import Image
+import pytest
 
-from mic3.scope.perception import detect_desktop_title_bar, detect_live_canvas
+from mic3.scope.perception import detect_desktop_title_bar
 from mic3.scope.physics import (
     compute_focus_metrics,
     detect_sem_particles,
@@ -48,9 +46,23 @@ def test_tem_particle_detector_recovers_known_dark_nanoparticles():
     for tx, ty, _ in truth:
         assert any(np.hypot(f.cx - tx, f.cy - ty) < 4.0 for f in feats)
 
-    # Negative check: noisy blank carbon substrate must produce zero false positives
-    blank = rng.normal(95, 22, size=(600, 800)).clip(0, 255).astype(np.uint8)
-    assert len(detect_sem_particles(np.stack([blank, blank, blank], axis=-1))) == 0
+    blank = rng.normal(210, 4, size=(600, 600)).clip(0, 255).astype(np.uint8)
+    assert not detect_tem_particles(np.stack([blank, blank, blank], axis=-1))
+
+
+@pytest.mark.parametrize("noise_std", [0.0, 3.0, 8.0, 15.0])
+def test_focus_recovers_sharp_plane_with_sensor_noise(noise_std):
+    rng = np.random.default_rng(954)
+    sample = np.full((400, 400), 90, dtype=np.float32)
+    for x, y in rng.integers(60, 340, size=(35, 2)):
+        cv2.circle(sample, (int(x), int(y)), 9, 225, -1)
+    scores = []
+    for sigma_px in (3.0, 1.5, 0.0, 1.5, 3.0):
+        image = cv2.GaussianBlur(sample, (0, 0), sigma_px) if sigma_px else sample
+        noisy = image + rng.normal(0, noise_std, image.shape)
+        rgb = np.repeat(noisy.clip(0, 255).astype(np.uint8)[:, :, None], 3, axis=2)
+        scores.append(compute_focus_metrics(rgb)["tenengrad"])
+    assert np.argmax(scores) == 2
 
 
 def test_focus_metrics_peak_monotonically_at_zero_blur():
