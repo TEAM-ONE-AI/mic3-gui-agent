@@ -1,4 +1,4 @@
-"""Shared dataset path resolution across laptop, Google Colab, labcl, and Arrhenius."""
+"""Shared dataset path resolution on local machines, clusters and Google Colab."""
 
 from __future__ import annotations
 
