@@ -1,0 +1,158 @@
+{
+  "mean": {
+    "heuristic": 0.5933171826573477,
+    "learned": 0.889940991097644
+  },
+  "screens": [
+    {
+      "screen": "tem300_l1_random_s10900",
+      "heuristic": 0.6798159105851415,
+      "learned": 0.9246309246309248
+    },
+    {
+      "screen": "tem300_l1_random_s10901",
+      "heuristic": 0.7357357357357358,
+      "learned": 0.9560975609756097
+    },
+    {
+      "screen": "tem300_l1_random_s10902",
+      "heuristic": 0.5615337043908473,
+      "learned": 0.9119496855345912
+    },
+    {
+      "screen": "tem300_l1_random_s10903",
+      "heuristic": 0.6551282051282051,
+      "learned": 0.9435864435864437
+    },
+    {
+      "screen": "tem300_l1_random_s10904",
+      "heuristic": 0.4739022369511185,
+      "learned": 0.7201125175808721
+    },
+    {
+      "screen": "tem300_l2_random_s10905",
+      "heuristic": 0.6770383174877557,
+      "learned": 0.8703208556149732
+    },
+    {
+      "screen": "tem300_l2_random_s10906",
+      "heuristic": 0.7735849056603774,
+      "learned": 0.9622641509433962
+    },
+    {
+      "screen": "tem300_l2_random_s10907",
+      "heuristic": 0.41112559756627554,
+      "learned": 0.7296618357487922
+    },
+    {
+      "screen": "tem300_l2_random_s10908",
+      "heuristic": 0.7085043988269795,
+      "learned": 0.8801851851851853
+    },
+    {
+      "screen": "tem300_l2_random_s10909",
+      "heuristic": 0.5641025641025641,
+      "learned": 0.8695652173913045
+    },
+    {
+      "screen": "tem200_l1_random_s10910",
+      "heuristic": 0.6598892470452103,
+      "learned": 0.9400548696844994
+    },
+    {
+      "screen": "tem200_l1_random_s10911",
+      "heuristic": 0.6026785714285714,
+      "learned": 0.6905417814508724
+    },
+    {
+      "screen": "tem200_l1_random_s10912",
+      "heuristic": 0.5478142076502732,
+      "learned": 0.9060439560439559
+    },
+    {
+      "screen": "tem200_l1_random_s10913",
+      "heuristic": 0.5863095238095238,
+      "learned": 0.8888888888888888
+    },
+    {
+      "screen": "tem200_l1_random_s10914",
+      "heuristic": 0.6041666666666667,
+      "learned": 0.6980676328502416
+    },
+    {
+      "screen": "tem200_l2_random_s10915",
+      "heuristic": 0.52,
+      "learned": 0.8387445887445888
+    },
+    {
+      "screen": "tem200_l2_random_s10916",
+      "heuristic": 0.6969696969696969,
+      "learned": 0.9565217391304349
+    },
+    {
+      "screen": "tem200_l2_random_s10917",
+      "heuristic": 0.6939060590186835,
+      "learned": 0.9429012345679012
+    },
+    {
+      "screen": "tem200_l2_random_s10918",
+      "heuristic": 0.6557575757575757,
+      "learned": 0.8842427332993372
+    },
+    {
+      "screen": "tem200_l2_random_s10919",
+      "heuristic": 0.3888888888888888,
+      "learned": 0.8974358974358975
+    },
+    {
+      "screen": "sem_l1_random_s10920",
+      "heuristic": 0.5784313725490197,
+      "learned": 0.9734513274336282
+    },
+    {
+      "screen": "sem_l1_random_s10921",
+      "heuristic": 0.6457014767932489,
+      "learned": 0.9729771583430121
+    },
+    {
+      "screen": "sem_l1_random_s10922",
+      "heuristic": 0.23358395989974934,
+      "learned": 0.9157407407407407
+    },
+    {
+      "screen": "sem_l1_random_s10923",
+      "heuristic": 0.5073089700996677,
+      "learned": 0.9493527140585964
+    },
+    {
+      "screen": "sem_l1_random_s10924",
+      "heuristic": 0.5519421860885276,
+      "learned": 0.950121269640409
+    },
+    {
+      "screen": "sem_l2_random_s10925",
+      "heuristic": 0.5743514797223237,
+      "learned": 0.941904761904762
+    },
+    {
+      "screen": "sem_l2_random_s10926",
+      "heuristic": 0.8091127098321343,
+      "learned": 0.9605614973262032
+    },
+    {
+      "screen": "sem_l2_random_s10927",
+      "heuristic": 0.4320987654320987,
+      "learned": 0.8302808302808303
+    },
+    {
+      "screen": "sem_l2_random_s10928",
+      "heuristic": 0.5323456790123456,
+      "learned": 0.8424611223799864
+    },
+    {
+      "screen": "sem_l2_random_s10929",
+      "heuristic": 0.7377868666212225,
+      "learned": 0.9495606115324425
+    }
+  ]
+}

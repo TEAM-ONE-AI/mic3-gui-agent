@@ -20,3 +20,10 @@ preflight:
 
 validate-parser:
 	. scripts/env.sh && .venv/bin/python scripts/validate_parser.py
+
+.PHONY: verify-results package
+verify-results:
+	. scripts/env.sh && .venv/bin/python scripts/check_results.py | diff -u results/benchmark_summary.json -
+
+package: test verify-results
+	.venv/bin/python scripts/package_submission.py
