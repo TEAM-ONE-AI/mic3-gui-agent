@@ -11,6 +11,7 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
+from weakref import WeakKeyDictionary
 
 import numpy as np
 from PIL import Image
@@ -53,14 +54,13 @@ class SessionCache:
     no_stage_inputs: bool = False
 
 
-_SESSION_CACHE: dict[int, SessionCache] = {}
+_SESSION_CACHE: WeakKeyDictionary[Any, SessionCache] = WeakKeyDictionary()
 
 
 def get_session(screen) -> SessionCache:
-    sid = id(screen)
-    if sid not in _SESSION_CACHE:
-        _SESSION_CACHE[sid] = SessionCache()
-    return _SESSION_CACHE[sid]
+    if screen not in _SESSION_CACHE:
+        _SESSION_CACHE[screen] = SessionCache()
+    return _SESSION_CACHE[screen]
 
 
 def invalidate_controls(screen) -> None:
@@ -2299,8 +2299,11 @@ class ScopeController:
             if stage_um is None and fb.get("stage_x_um") is not None and fb.get("stage_y_um") is not None:
                 stage_um = (float(fb["stage_x_um"]), float(fb["stage_y_um"]))
 
-        ht_kv = ht_kv if ht_kv is not None else (300.0 if inst == "TEM" else 5.0)
-        sx, sy = stage_um if stage_um is not None else (0.0, 0.0)
+        if ht_kv is None or stage_um is None or ht_kv <= 0 or not all(
+            math.isfinite(value) for value in (ht_kv, *stage_um)
+        ):
+            raise ValueError("Cannot save image without valid HT (kV) and stage position (µm)")
+        sx, sy = stage_um
 
         # Clear any floating panels opened to read Stage so saved micrograph is clean
         if info.get("level", 1) >= 2:
