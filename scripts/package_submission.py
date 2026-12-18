@@ -21,7 +21,7 @@ INCLUDE = (
     "scripts/summarize_eval.py", "scripts/plot_focus_physics.py", "scripts/package_submission.py",
     "tests/test_scope_contract.py", "tests/test_physics_and_perception.py", "tests/test_llm_budget.py",
     "tests/test_readouts.py", "results/benchmarks", "results/benchmark_summary.json",
-    "results/parser_validation.json", "results/focus", "results/figures",
+    "results/submission_smoke.json", "results/parser_validation.json", "results/focus", "results/figures",
 )
 
 

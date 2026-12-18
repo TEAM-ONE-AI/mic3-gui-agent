@@ -1,0 +1,115 @@
+{
+  "scope": "Partial live checks only. One new layout per twin. No overall benchmark score.",
+  "controller_commit": "eaa4693",
+  "checks": [
+    {
+      "gui": "tem200",
+      "level": 1,
+      "layout_seed": 864200,
+      "task": "parse_gui",
+      "ok": 0.35544635544635544,
+      "note": "parse only",
+      "seconds": 14.2
+    },
+    {
+      "gui": "tem200",
+      "level": 1,
+      "layout_seed": 864200,
+      "task": "open_gun_valve",
+      "ok": true,
+      "note": "valve open",
+      "seconds": 37.8
+    },
+    {
+      "gui": "tem200",
+      "level": 1,
+      "layout_seed": 864200,
+      "task": "acquire_image",
+      "ok": true,
+      "note": "gallery 0 -> 1",
+      "seconds": 15.4
+    },
+    {
+      "gui": "tem200",
+      "level": 1,
+      "layout_seed": 864200,
+      "task": "store_image",
+      "ok": true,
+      "note": "scope_HT200kV_X0.346um_Y0.200um.png (HT 200.0 kV, stage 0.346, 0.200 um)",
+      "seconds": 24.3
+    },
+    {
+      "gui": "tem300",
+      "level": 2,
+      "layout_seed": 864201,
+      "task": "parse_gui",
+      "ok": 0.921474358974359,
+      "note": "parse only",
+      "seconds": 4.5
+    },
+    {
+      "gui": "tem300",
+      "level": 2,
+      "layout_seed": 864201,
+      "task": "open_gun_valve",
+      "ok": true,
+      "note": "valve open",
+      "seconds": 20.4
+    },
+    {
+      "gui": "tem300",
+      "level": 2,
+      "layout_seed": 864201,
+      "task": "acquire_image",
+      "ok": true,
+      "note": "gallery 0 -> 1",
+      "seconds": 14.2
+    },
+    {
+      "gui": "tem300",
+      "level": 2,
+      "layout_seed": 864201,
+      "task": "store_image",
+      "ok": true,
+      "note": "scope_HT300kV_X0.346um_Y0.200um.png (HT 300.0 kV, stage 0.346, 0.200 um)",
+      "seconds": 14.0
+    },
+    {
+      "gui": "sem",
+      "level": 2,
+      "layout_seed": 864202,
+      "task": "parse_gui",
+      "ok": 0.9562950839546583,
+      "note": "parse only",
+      "seconds": 4.1
+    },
+    {
+      "gui": "sem",
+      "level": 2,
+      "layout_seed": 864202,
+      "task": "open_gun_valve",
+      "ok": true,
+      "note": "valve open",
+      "seconds": 19.4
+    },
+    {
+      "gui": "sem",
+      "level": 2,
+      "layout_seed": 864202,
+      "task": "acquire_image",
+      "ok": true,
+      "note": "gallery 24 -> 25",
+      "seconds": 10.7
+    },
+    {
+      "gui": "sem",
+      "level": 2,
+      "layout_seed": 864202,
+      "task": "store_image",
+      "ok": true,
+      "note": "scope_HT5kV_X65000.000um_Y65000.000um.png (HT 5.0 kV, stage 65000.000, 65000.000 um)",
+      "seconds": 6.5
+    }
+  ],
+  "cost_usd": 0.058128
+}
