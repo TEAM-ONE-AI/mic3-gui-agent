@@ -5,6 +5,8 @@ import io
 import json
 from pathlib import Path
 import subprocess
+import sys
+import tempfile
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -13,6 +15,7 @@ WEIGHTS = "checkpoints/gui_detector/best.pt"
 INCLUDE = (
     "results/detector.sha256", "Makefile", "README.md", "SPEC.md", "my_agent.py", "pyproject.toml", "requirements.txt",
     "src/mic3/__init__.py", "src/mic3/data.py", "src/mic3/scope",
+    "src/mic3/provenance.py", "src/mic3/safety.py",
     "scripts/env.sh", "scripts/setup.sh", "scripts/preflight.py", "scripts/check_results.py",
     "scripts/collect_gui_dataset.py", "scripts/train_gui_detector.py", "scripts/validate_parser.py",
     "scripts/summarize_eval.py", "scripts/plot_focus_physics.py", "scripts/package_submission.py",
@@ -52,6 +55,18 @@ def main() -> None:
         add(WEIGHTS, weights)
         manifest = {"git_commit": commit, "sha256": hashes}
         add("manifest.json", (json.dumps(manifest, indent=2) + "\n").encode())
+    # Import from the archive without access to the editable package or user credentials.
+    with tempfile.TemporaryDirectory() as tmp, ZipFile(target.with_suffix(".tmp")) as bundle:
+        bundle.extractall(tmp)
+        subprocess.run(
+            [sys.executable, "-I", "-c",
+             "import sys; sys.path[:0] = ['src', '.']; import my_agent; "
+             "from mic3.scope.parser import DEFAULT_DETECTOR_WEIGHTS; "
+             "from pathlib import Path; "
+             "assert DEFAULT_DETECTOR_WEIGHTS == Path.cwd() / 'checkpoints/gui_detector/best.pt'; "
+             "assert DEFAULT_DETECTOR_WEIGHTS.is_file()"],
+            cwd=Path(tmp) / "SCOPE", check=True,
+        )
     target.with_suffix(".tmp").replace(target)
     digest = hashlib.sha256(target.read_bytes()).hexdigest()
     target.with_suffix(".zip.sha256").write_text(f"{digest}  {target.name}\n")
