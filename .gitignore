@@ -31,5 +31,13 @@ mlruns/
 .env.*
 !.env.example
 
-# Local screen recordings and rendered demo inserts
-/video/demo/
+# Video sources, recordings and renders stay local
+/video/
+
+# Local-only planning notes and teammate workspaces
+/SPEC.md
+/notebooks/
+/provenance/
+docs/*.aux
+docs/*.log
+docs/*.out

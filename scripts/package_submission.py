@@ -13,9 +13,9 @@ ROOT = Path(__file__).resolve().parents[1]
 WEIGHTS = "checkpoints/gui_detector/best.pt"
 # Explicitly exclude private runtime files, practice screenshots and the starter notebook.
 INCLUDE = (
-    "results/detector.sha256", "Makefile", "README.md", "SPEC.md", "my_agent.py", "pyproject.toml", "requirements.txt",
+    "results/detector.sha256", "Makefile", "README.md", "my_agent.py", "pyproject.toml", "requirements.txt",
     "src/mic3/__init__.py", "src/mic3/data.py", "src/mic3/scope",
-    "src/mic3/provenance.py", "src/mic3/safety.py",
+    "src/mic3/safety.py",
     "scripts/env.sh", "scripts/setup.sh", "scripts/preflight.py", "scripts/check_results.py",
     "scripts/collect_gui_dataset.py", "scripts/train_gui_detector.py", "scripts/validate_parser.py",
     "scripts/summarize_eval.py", "scripts/plot_focus_physics.py", "scripts/package_submission.py",
