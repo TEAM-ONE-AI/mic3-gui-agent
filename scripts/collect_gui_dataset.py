@@ -1,8 +1,8 @@
 """Collect labeled GUI screenshot dataset for parse_gui detector training using official gui_elements(bench).
 
 STRICT SPLIT INTEGRITY:
-- Training layout_seeds: 10000..10299
-- Validation layout_seeds: 10900..10949
+- Training layout_seeds: 10000..10179
+- Validation layout_seeds: 10900..10929
 - NEVER touches dev seeds (41, 42) or official benchmark evaluation seeds (2026, 7, 2027, etc.).
 - Dataset is stored under data/gui_detector_dataset/ (gitignored).
 """
@@ -18,9 +18,10 @@ import numpy as np
 from PIL import Image
 from playwright.sync_api import sync_playwright
 
+from mic3.data import resolve_data_dir
 from mlm3 import gui_agent as ga
 
-OUT_DIR = Path("data/gui_detector_dataset")
+OUT_DIR = resolve_data_dir() / "gui_detector_dataset"
 CLASS_NAMES = list(ga.ELEMENT_TYPES)
 CLASS_TO_ID = {name: i for i, name in enumerate(CLASS_NAMES)}
 

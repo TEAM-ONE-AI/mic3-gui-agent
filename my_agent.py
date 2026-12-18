@@ -32,36 +32,29 @@ def acquire_image(screen, info: dict[str, Any]) -> None:
 
 def find_feature(screen, info: dict[str, Any]) -> None:
     """Move stage until a nanoparticle (TEM) or tin ball (SEM) is in the field of view."""
-    if hasattr(_CONTROLLER, "find_feature"):
-        _CONTROLLER.find_feature(screen, info)
+    _CONTROLLER.find_feature(screen, info)
 
 
 def change_magnification(screen, info: dict[str, Any], factor: float) -> None:
     """Change magnification by factor (2, 3, 5, or 0.5) to nearest step."""
-    if hasattr(_CONTROLLER, "change_magnification"):
-        _CONTROLLER.change_magnification(screen, info, factor)
+    _CONTROLLER.change_magnification(screen, info, factor)
 
 
 def change_beam_diameter(screen, info: dict[str, Any], factor: float) -> None:
     """TEM only: change illuminated area diameter by factor (2 or 0.5)."""
-    if hasattr(_CONTROLLER, "change_beam_diameter"):
-        _CONTROLLER.change_beam_diameter(screen, info, factor)
+    _CONTROLLER.change_beam_diameter(screen, info, factor)
 
 
 def maximize_focus(screen, info: dict[str, Any]) -> None:
     """Optimize microscope focus toward physical zero defocus using closed-loop image measurements."""
-    if hasattr(_CONTROLLER, "maximize_focus"):
-        _CONTROLLER.maximize_focus(screen, info)
+    _CONTROLLER.maximize_focus(screen, info)
 
 
 def store_image(screen, info: dict[str, Any], folder: str) -> str:
     """Save current micrograph to folder with HT and stage position metadata in the filename."""
-    if hasattr(_CONTROLLER, "store_image"):
-        return _CONTROLLER.store_image(screen, info, folder)
-    return ""
+    return _CONTROLLER.store_image(screen, info, folder)
 
 
 def run_api_sequence(screen, info: dict[str, Any], calls: list[str]) -> None:
     """Translate vendor API call strings into GUI actions."""
-    if hasattr(_CONTROLLER, "run_api_sequence"):
-        _CONTROLLER.run_api_sequence(screen, info, calls)
+    _CONTROLLER.run_api_sequence(screen, info, calls)

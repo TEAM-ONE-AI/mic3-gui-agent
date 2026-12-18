@@ -25,3 +25,8 @@ mlruns/
 *.egg-info/
 
 /gui_agent_runs/
+
+/dist/
+/build/
+.env.*
+!.env.example

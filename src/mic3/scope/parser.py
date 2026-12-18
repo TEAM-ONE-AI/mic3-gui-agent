@@ -7,12 +7,13 @@ Detects visible controls (bbox, type, label) purely from RGB screenshots:
 - Live image canvases
 - Interactive controls (buttons, text fields, dropdowns, tabs, sliders)
 
-If a trained detector checkpoint exists (Step 6), it is automatically used for high-F1 box+type detection,
+If a trained detector checkpoint exists, it is automatically used for high-F1 box+type detection,
 paired with local RapidOCR for label reading.
 """
 
 from __future__ import annotations
 
+import warnings
 from pathlib import Path
 from typing import Any
 
@@ -38,14 +39,17 @@ def _get_learned_detector():
     global _LEARNED_MODEL, _LEARNED_MODEL_CHECKED
     if _LEARNED_MODEL_CHECKED:
         return _LEARNED_MODEL
-    _LEARNED_MODEL_CHECKED = True
     if DEFAULT_DETECTOR_WEIGHTS.is_file():
-        try:
-            from ultralytics import YOLO
+        from ultralytics import YOLO
 
-            _LEARNED_MODEL = YOLO(str(DEFAULT_DETECTOR_WEIGHTS))
-        except Exception:
-            _LEARNED_MODEL = None
+        _LEARNED_MODEL = YOLO(str(DEFAULT_DETECTOR_WEIGHTS))
+    else:
+        warnings.warn(
+            "Missing checkpoints/gui_detector/best.pt. Using the heuristic parser without widget snapping.",
+            RuntimeWarning,
+            stacklevel=2,
+        )
+    _LEARNED_MODEL_CHECKED = True
     return _LEARNED_MODEL
 
 
@@ -155,7 +159,7 @@ def _rec_box_text(rgb: np.ndarray, b: list[float], elem_type: str) -> str:
 def _parse_with_learned_detector(rgb: np.ndarray, spans: list[OCRSpan]) -> list[dict[str, Any]]:
     model = _get_learned_detector()
     assert model is not None
-    res = model.predict(rgb, imgsz=1280, conf=0.35, iou=0.55, verbose=False)[0]
+    res = model.predict(rgb, device="cpu", imgsz=1280, conf=0.35, iou=0.55, verbose=False)[0]
     names = res.names
     out: list[dict[str, Any]] = []
     if res.boxes is not None:
@@ -266,7 +270,7 @@ def detect_widgets_yolo(rgb: np.ndarray, conf: float = 0.22) -> list[dict[str, A
     model = _get_learned_detector()
     if model is None:
         return []
-    res = model.predict(rgb, imgsz=1280, conf=conf, iou=0.55, verbose=False)[0]
+    res = model.predict(rgb, device="cpu", imgsz=1280, conf=conf, iou=0.55, verbose=False)[0]
     names = res.names
     out: list[dict[str, Any]] = []
     if res.boxes is not None:

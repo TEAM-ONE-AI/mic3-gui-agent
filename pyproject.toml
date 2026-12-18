@@ -12,8 +12,9 @@ dependencies = [
   "numpy>=1.26",
   "scipy>=1.11",
   "matplotlib>=3.8",
-  "anthropic",
-  "rapidocr-onnxruntime",
+  "anthropic==2.22.0",
+  "rapidocr-onnxruntime==1.4.4",
+  "ultralytics==8.4.244",
   "opencv-python",
   "pillow>=10",
 ]

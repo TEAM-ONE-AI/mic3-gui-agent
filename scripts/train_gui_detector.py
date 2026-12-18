@@ -10,12 +10,13 @@ import numpy as np
 from PIL import Image
 from ultralytics import YOLO
 
+from mic3.data import resolve_data_dir
 from mlm3.gui_agent import score_parse
 from mic3.scope.parser import _parse_heuristic, _parse_with_learned_detector
 from mic3.scope.perception import run_ocr
 
-DATA_YAML = Path("data/gui_detector_dataset/data.yaml").resolve()
-VAL_TRUTH = Path("data/gui_detector_dataset/val_truth.json").resolve()
+DATA_YAML = resolve_data_dir() / "gui_detector_dataset/data.yaml"
+VAL_TRUTH = DATA_YAML.with_name("val_truth.json")
 CKPT_DIR = Path("checkpoints/gui_detector")
 RUN_DIR = Path("runs/gui_detector_train")
 
