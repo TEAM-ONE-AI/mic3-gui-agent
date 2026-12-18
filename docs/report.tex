@@ -1,0 +1,155 @@
+% SCOPE: 2-page summary for MIC Hackathon 3, Challenge 3.12 (Team One).
+% Build:  cd docs && lualatex report.tex   (needs the Geist, Geist Mono and Newsreader fonts installed)
+% Figures: .venv/bin/python scripts/make_report_figures.py   (needs the local recording in video/demo/source)
+\documentclass[9pt]{extarticle}
+\usepackage[letterpaper,top=0.5in,bottom=0.5in,left=0.6in,right=0.6in]{geometry}
+\usepackage{fontspec}
+\usepackage{amsmath}
+\usepackage{unicode-math}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{multicol}
+\usepackage{xcolor}
+\usepackage{microtype}
+\usepackage{calc}
+\usepackage[hidelinks]{hyperref}
+
+% ------------------------------------------------------------ Team One tokens (Paper theme)
+\definecolor{paper}{HTML}{F4F2EC}
+\definecolor{ink}{HTML}{0E110F}
+\definecolor{inkmuted}{HTML}{565C58}
+\definecolor{rule}{HTML}{D6D2C7}
+\definecolor{green}{HTML}{1F5A3D}
+\definecolor{greentint}{HTML}{DDE7DF}
+\pagecolor{paper}
+\color{ink}
+
+\setmainfont{Geist}
+\setmathfont{Latin Modern Math}
+\newfontfamily\serif{Newsreader 16pt}
+\newcommand{\serifit}{\serif\itshape}
+\newfontfamily\mono{Geist Mono}
+\newfontfamily\monomed{Geist Mono Medium}
+
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{2.6pt}
+\setlength{\columnsep}{0.26in}
+\pagestyle{empty}
+
+\newcommand{\cornermark}{\textcolor{green}{\rule{0.7pt}{0.62em}\kern-0.7pt\rule{0.5em}{0.7pt}}}
+\newcommand{\sect}[3]{%
+  \par\vspace{5pt}%
+  {\fontsize{7}{8}\monomed\cornermark\hspace{4pt}\textcolor{green}{#1}\hspace{3pt}\textcolor{inkmuted}{— \MakeUppercase{#2}}}\par
+  \vspace{1pt}{\fontsize{12.5}{14}\serif #3}\par\vspace{1pt}}
+\newcommand{\keyresult}[1]{%
+  \par\noindent\begingroup\setlength{\fboxsep}{0pt}%
+  \sbox0{\colorbox{greentint}{\parbox{\linewidth-1.4pt}{\vspace{6pt}\hspace*{8pt}%
+    \parbox{\linewidth-16pt}{#1}\vspace{6pt}}}}%
+  \textcolor{green}{\rule[-\dp0]{1.4pt}{\ht0+\dp0}}\usebox0\par\nointerlineskip
+  \noindent\textcolor{green}{\rule{\linewidth}{1.4pt}}\endgroup\par}
+\newcommand{\figcap}[2]{{\fontsize{7.3}{9}\selectfont{\mono FIG.~#1}\hspace{5pt}\textcolor{inkmuted}{#2}\par}}
+\newcommand{\code}[1]{{\mono\fontsize{7.6}{9}\selectfont #1}}
+
+\begin{document}
+\fontsize{8.4}{10.5}\selectfont
+
+% ============================================================ header
+\noindent
+\begin{minipage}[b]{0.86\textwidth}
+  {\fontsize{7}{8}\monomed\textcolor{inkmuted}{MICROSCOPY HACKATHON 3 · CHALLENGE 3.12 · TEAM ONE}}\par\vspace{5pt}
+  {\fontsize{19}{21}\serif SCOPE: one screenshot-driven agent for three\\[1pt] electron-microscope interfaces}\par\vspace{5pt}
+  {\fontsize{10}{12.5}\serifit It reads controls with a trained detector, asks a vision-language model only when text matching fails, and checks each action against the instrument's readouts or image physics.}\par\vspace{4pt}
+  {\fontsize{7.3}{9}\mono\textcolor{inkmuted}{\href{https://github.com/TEAM-ONE-AI/mic3-gui-agent}{github.com/TEAM-ONE-AI/mic3-gui-agent}}}
+\end{minipage}\hfill
+\begin{minipage}[b]{0.11\textwidth}\raggedleft
+  \includegraphics[width=0.62in]{brand/team-one-logo.png}
+\end{minipage}\par
+\vspace{6pt}{\color{rule}\rule{\textwidth}{0.5pt}}\par\vspace{6pt}
+
+\keyresult{%
+{\fontsize{7}{8}\monomed\textcolor{inkmuted}{SUMMARY}}\par\vspace{2pt}
+Vendor software places the same microscope controls in different places. SCOPE operates three digital twins, a 300~kV and a 200~kV transmission electron microscope (TEM) and a scanning electron microscope (SEM), through their graphical user interfaces (GUIs) using only screenshots, mouse and keyboard. A trained widget detector with optical character recognition (OCR) raises the GUI parse score on 30 held-out practice screens from 0.59 to 0.89, and a vision-language model (VLM) handles controls that text matching cannot find. Over six randomized runs per level, the official score is 0.947~±~0.017 with floating panels (Level~2, target 0.80) and 0.818~±~0.038 with docked panels (Level~1, target 0.90). We also used these seeds during development, so they are not blind scores.}
+
+\vspace{4pt}
+\begin{multicols}{2}
+
+% ============================================================ 01
+\sect{01}{Problem}{What must the agent do?}
+The challenge~[1] shows each twin GUI in a 1900~×~1250~px window on a 1600~×~1000~px virtual screen. The window starts at a varying position, and every run draws a new random mix of vendor-style panels. In Level~1 all panels are docked in columns and toolbars. In Level~2 some panels float over other controls or open only from a menu. The agent receives screenshots and may click, drag, scroll and type. It cannot read the page's Document Object Model (DOM), call the twin's application programming interface (API) or see the scorer.
+
+The first function, \code{parse\_gui}, returns every visible control as a box, a type and a label. Its score is $F_1 \times (1 + \text{type accuracy} + \text{label accuracy})/3$ at an intersection over union (IoU) of at least 0.5. Eight control tasks follow, each checked through the twin API: open the valve, acquire an image, bring a particle into view, change magnification by 2, 3, 5 or 1/2, change the TEM beam diameter by 2 or 1/2, reach an absolute defocus below 300~nm (TEM) or 5~µm (SEM), save the image with high tension (HT) and stage position in its filename, and reproduce three or four vendor API calls through the GUI. A run covers two window placements per GUI. The score averages task outcomes per GUI, then over the three GUIs.
+
+% ============================================================ 02
+\sect{02}{Method}{How does SCOPE act?}
+SCOPE first reads the screen. A YOLOv11m detector~[2] finds buttons, fields, menus and panel title bars at 1280~px input. We trained it on 180 practice screenshots whose layout seeds are disjoint from the 30 validation screens and from all evaluation seeds (validation mAP@50 0.977 and mAP@50:95 0.948 for the saved checkpoint, where mAP is mean average precision). RapidOCR~[3] reads the labels. On the 30 validation screens, the mean parse score rises from 0.593 with hand-written OpenCV rules to 0.890.
+
+To press a control, SCOPE looks for an OCR match inside a detected button and clicks its center. If that fails, it sends a screenshot, scaled to 1280~px width, to a VLM (\code{claude-sonnet-5-5}, or \code{claude-opus-5-5} from the third attempt). The model returns a coordinate, or asks to close a floating panel, scroll a docked column or open a panel from the View menu. SCOPE snaps the returned point to the nearest detected box within 42~px, so clicks land on real widgets.
+
+Magnification, stage, beam and focus changes run as closed loops. SCOPE reads the value back with OCR (VLM as fallback), calibrates the response on the first click and repeats until the readout matches. It parses the API call strings into GUI targets and never executes them. A particle detector finds bright, round blobs by background-subtracted thresholding with contrast and circularity filters. Development used US\$47.85 of VLM calls in total (3,608 calls), under a US\$125 cap.
+
+% ============================================================ 03
+\sect{03}{Physics}{Is the sharpest image in focus?}
+Focus is where the two instruments differ (FIG.~2a,~b). We swept defocus on the twins with the true value known, outside the agent. In the SEM, the sharpness of secondary-electron images (Tenengrad~[4], the mean squared Sobel gradient) peaks at zero defocus. SCOPE therefore maximizes Tenengrad together with Laplacian variance and refines the peak with a quadratic fit.
+
+In TEM bright field, a thin weak-phase specimen shows almost no contrast at Gaussian focus and gains contrast with defocus~[5]. On the 300~kV twin at 36\,kx, the Laplacian variance of the camera image is lowest at the sampled $-197$~nm and highest at the ±3~µm ends of the sweep. Maximizing sharpness would leave the image microns out of focus. SCOPE therefore checks the display first. It minimizes relative contrast (standard deviation over mean) on the green phosphor screen and Tenengrad on a bright camera image.
+
+% ============================================================ 04
+\sect{04}{Demo}{What does one run look like?}
+In the run of FIG.~1, the valve took 21.1~s including window clean-up, the particle search 102~s, the ×3 magnification change 8.5~s (checker: ×3.00) and focusing 66.7~s, which brought absolute defocus from 39.97~µm to 0.158~µm. Two TEM runs from the same session passed parsing (0.96, 0.97), valve and acquisition. These are development layouts, not benchmark runs.
+
+\end{multicols}
+
+\newpage
+\noindent\includegraphics[width=\textwidth]{figures/report_fig1_demo.png}\par\vspace{1pt}
+\figcap{1}{One recorded Level~2 SEM run (layout seed 203120). (a) First screenshot with the 17 controls SCOPE returned (parse score 0.94). (b) The particle found after 102~s of stage search. (c) Tenengrad sharpness of the 13 focus probes, in the order taken, scaled to its range. (d, e) The same 480~×~300~px screen region before and after focusing; defocus values come from the official checker. Marks were drawn after the run.}
+\vspace{4pt}
+\begin{multicols}{2}
+
+% ============================================================ 05
+\sect{05}{Results}{How often does it succeed?}
+Each level ran six times with seeds 2026 to 2031, each run with 6 parses and 46 control tasks (Table~1). The runs span several controller revisions, and we fixed failures seen on these seeds, so the means describe development performance rather than a frozen release. Level~2 clears its 0.80 target in every run. Level~1 misses its 0.90 target in every run (best 0.881). \code{make verify-results} recomputes the table from all 624 scored rows.
+
+\vspace{3pt}
+{\centering\fontsize{7.4}{9.2}\selectfont
+\setlength{\tabcolsep}{3.2pt}
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+{\mono Level} & {\mono Score} & {\mono Parse} & {\mono TEM300} & {\mono TEM200} & {\mono SEM} & {\mono Tasks} \\
+\midrule
+\textcolor{green}{2, floating} & \textcolor{green}{0.947 ± 0.017} & 0.892 & 0.926 & 0.934 & 0.981 & 263/276 \\
+1, docked & 0.818 ± 0.038 & 0.886 & 0.714 & 0.821 & 0.918 & 222/276 \\
+\bottomrule
+\end{tabular}\par}
+\vspace{2pt}
+{\fontsize{7.3}{9}\selectfont{\mono TABLE 1}\hspace{5pt}\textcolor{inkmuted}{Mean ± sample standard deviation over six runs. Score ranges: 0.928 to 0.975 (Level~2), 0.769 to 0.881 (Level~1). Mean task time per run: 1848~s and 2514~s.}\par}
+\vspace{3pt}
+
+
+% ============================================================ 06
+\sect{06}{Limits}{Where does it fail?}
+New layouts can still break the parser. A final check on one new layout per twin passed valve, acquisition and saving 9 of 9, but parse scores were 0.92, 0.96 and only 0.36 (TEM 200~kV, Level~1). The check is too small to estimate a score.
+
+With floating panels, SCOPE opens each panel from the View menu into a clear window. With docked panels, tall sidebars push controls below the visible part of a column, and OCR matches decoy labels in other panels. The weakest tasks are the beam diameter (10/24 on Level~1, 19/24 on Level~2), the API sequence (21/36 on Level~1) and focus (26/36 and 31/36, FIG.~2d). Runs take 31 to 42 minutes of task time.
+
+We also lack a completed baseline. A pure computer-use VLM agent exists (\code{scripts/pure\_cua\_baseline.py}), but we stopped its only run early. We therefore cannot say how much the detector and the closed loops add over a VLM alone.
+
+% ============================================================ 07
+\sect{07}{Outlook}{What would a live microscope need?}
+The twins report the true defocus and stage state to the checker; a live instrument does not. There, SCOPE's own readouts and image metrics are the only evidence of success, so the focus-regime test and stage calibration need validation for each detector and camera. A GUI agent can also press any control it sees. Before connecting SCOPE to a column, we would restrict it to an allow-list of controls and value ranges, require operator confirmation for valves and high tension, and log every action with its screenshot. Next, we will score a frozen release on unused seeds, finish the comparison with the pure VLM agent and add a scroll-aware panel search for docked layouts.
+
+\vspace{4pt}
+{\fontsize{7}{8.6}\selectfont\color{inkmuted}%
+{\monomed REFERENCES}\par\vspace{2pt}
+[1] MLM3 Challenges, Challenge 3.12 instructions and evaluator, \href{https://github.com/christophys/MLM3_Challenges}{github.com/christophys/MLM3\_Challenges} (2026).
+[2] G.~Jocher, J.~Qiu, Ultralytics YOLO11, software (2024).
+[3] RapidAI, RapidOCR, software, github.com/RapidAI/RapidOCR.
+[4] E.~Krotkov, Focusing, Int.\ J.\ Comput.\ Vis.\ 1, 223 (1987).
+[5] D.~B.~Williams, C.~B.~Carter, \emph{Transmission Electron Microscopy}, 2nd ed., Springer (2009).\par}
+
+\end{multicols}
+
+\vspace{-2pt}
+\noindent\includegraphics[width=\textwidth]{figures/report_fig2_results.png}\par\vspace{1pt}
+\figcap{2}{(a, b) Offline sweeps with known defocus, each metric scaled to its range; green bands mark the pass zones. SEM sharpness peaks at focus, while TEM contrast is lowest there. (c) Score per development run (circles), mean (bar) and target (dashed). (d) Pass rate per task over six runs; beam diameter is TEM only.}
+
+\end{document}
