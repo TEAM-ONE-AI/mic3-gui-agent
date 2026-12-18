@@ -30,3 +30,6 @@ mlruns/
 /build/
 .env.*
 !.env.example
+
+# Local screen recordings and rendered demo inserts
+/video/demo/
