@@ -174,7 +174,15 @@ class ScopeController:
             is_gallery = any(
                 any(
                     g in s.text.lower()
-                    for g in ("captured images", "image gallery", "acquired images", "nothing acquired", "data panel")
+                    for g in (
+                        "captured images",
+                        "image gallery",
+                        "acquired images",
+                        "nothing acquired",
+                        "data panel",
+                        "thumbnails",
+                        "saved images",
+                    )
                 )
                 for s in top_spans
             )
@@ -233,7 +241,7 @@ class ScopeController:
                 "gun": [r"gun\s*valve", r"col\.?\s*chamber", r"\bvalve\b", r"electron\s*beam", r"hv\s*/\s*emission", r"^gun$"],
                 "scan": [r"scan\s*speed", r"\bphoto\b", r"\bfreeze\b", r"\bcapture\b"],
                 "mag": [r"magnif", r"view\s*field", r"image\s*width", r"\bhfw\b", r"mag\s*x2"],
-                "focus": [r"focus\s*/\s*stigm", r"wd\s*&\s*focus", r"wd\s*&\s*z", r"\bwd\s*=", r"wd\s*\(mm\)", r"wd\s*[−\-+]", r"working\s*dist", r"stigmator", r"^focus$"],
+                "focus": [r"focus\s*/\s*stigm", r"wd\s*&\s*focus", r"wd\s*&\s*z", r"\bwd\s*=", r"wd\s*\(mm\)", r"wd\s*[−\-+]", r"working\s*dist", r"stigmator"],
                 "stage": [r"stage\s*nav", r"x\s*/\s*y\s*/\s*z", r"\btilt\b", r"stage"],
             },
         }
