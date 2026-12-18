@@ -1,0 +1,111 @@
+{
+  "scope": "Historical development runs across revisions, including tuning seeds",
+  "levels": {
+    "1": {
+      "files": [
+        "eval-l1-2026-final.json",
+        "eval-l1-2027.json",
+        "eval-l1-2028-v3.json",
+        "eval-l1-2029.json",
+        "eval-l1-2030.json",
+        "eval-l1-2031.json"
+      ],
+      "mean": 0.8176708333333333,
+      "sample_sd": 0.03819885154849063,
+      "parse_mean": 0.886275,
+      "mean_task_seconds_per_run": 2513.8,
+      "per_gui": {
+        "tem300": 0.7135194444444444,
+        "tem200": 0.8212055555555555,
+        "sem": 0.9182875
+      },
+      "controls": {
+        "open_gun_valve": {
+          "passed": 34,
+          "total": 36
+        },
+        "acquire_image": {
+          "passed": 33,
+          "total": 36
+        },
+        "find_feature": {
+          "passed": 36,
+          "total": 36
+        },
+        "change_magnification": {
+          "passed": 26,
+          "total": 36
+        },
+        "change_beam_diameter": {
+          "passed": 10,
+          "total": 24
+        },
+        "maximize_focus": {
+          "passed": 26,
+          "total": 36
+        },
+        "store_image": {
+          "passed": 36,
+          "total": 36
+        },
+        "run_api_sequence": {
+          "passed": 21,
+          "total": 36
+        }
+      }
+    },
+    "2": {
+      "files": [
+        "eval-l2-2026-final.json",
+        "eval-l2-2027.json",
+        "eval-l2-2028.json",
+        "eval-l2-2029.json",
+        "eval-l2-2030.json",
+        "eval-l2-2031.json"
+      ],
+      "mean": 0.9471278935185186,
+      "sample_sd": 0.017458148723420438,
+      "parse_mean": 0.8915583333333333,
+      "mean_task_seconds_per_run": 1848.4833333333333,
+      "per_gui": {
+        "tem300": 0.9261814814814815,
+        "tem200": 0.9340907407407407,
+        "sem": 0.9811114583333334
+      },
+      "controls": {
+        "open_gun_valve": {
+          "passed": 36,
+          "total": 36
+        },
+        "acquire_image": {
+          "passed": 36,
+          "total": 36
+        },
+        "find_feature": {
+          "passed": 36,
+          "total": 36
+        },
+        "change_magnification": {
+          "passed": 36,
+          "total": 36
+        },
+        "change_beam_diameter": {
+          "passed": 19,
+          "total": 24
+        },
+        "maximize_focus": {
+          "passed": 31,
+          "total": 36
+        },
+        "store_image": {
+          "passed": 36,
+          "total": 36
+        },
+        "run_api_sequence": {
+          "passed": 33,
+          "total": 36
+        }
+      }
+    }
+  }
+}

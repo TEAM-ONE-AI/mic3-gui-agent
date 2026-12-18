@@ -1,0 +1,930 @@
+{
+ "score": 0.9749101851851852,
+ "parse_score": 0.94325,
+ "level": 2,
+ "per_gui": {
+  "tem300": 0.99315,
+  "tem200": 0.9387555555555556,
+  "sem": 0.9928250000000001
+ },
+ "runs": [
+  {
+   "gui": "tem300",
+   "placement": [
+    40,
+    20
+   ],
+   "layout": "random",
+   "layout_seed": 202800,
+   "level": 2,
+   "task": "parse_gui",
+   "arg": null,
+   "ok": 0.953,
+   "note": "F1 0.98 (P 0.98, R 0.98), type 0.94, label 0.98",
+   "error": null,
+   "parse": {
+    "precision": 0.9803921568627451,
+    "recall": 0.9803921568627451,
+    "f1": 0.9803921568627451,
+    "type_acc": 0.94,
+    "label_acc": 0.9761904761904762,
+    "n_pred": 51,
+    "n_true": 51,
+    "score": 0.9530034235916589
+   },
+   "seconds": 7.7
+  },
+  {
+   "gui": "tem300",
+   "placement": [
+    40,
+    20
+   ],
+   "layout": "random",
+   "layout_seed": 202800,
+   "level": 2,
+   "task": "open_gun_valve",
+   "arg": null,
+   "ok": true,
+   "note": "valve open",
+   "error": null,
+   "seconds": 20.8
+  },
+  {
+   "gui": "tem300",
+   "placement": [
+    40,
+    20
+   ],
+   "layout": "random",
+   "layout_seed": 202800,
+   "level": 2,
+   "task": "acquire_image",
+   "arg": null,
+   "ok": true,
+   "note": "gallery 0 -> 1",
+   "error": null,
+   "seconds": 22.5
+  },
+  {
+   "gui": "tem300",
+   "placement": [
+    40,
+    20
+   ],
+   "layout": "random",
+   "layout_seed": 202800,
+   "level": 2,
+   "task": "find_feature",
+   "arg": null,
+   "ok": true,
+   "note": "feature in view",
+   "error": null,
+   "seconds": 5.2
+  },
+  {
+   "gui": "tem300",
+   "placement": [
+    40,
+    20
+   ],
+   "layout": "random",
+   "layout_seed": 202800,
+   "level": 2,
+   "task": "change_magnification",
+   "arg": 5.0,
+   "ok": true,
+   "note": "magnification x5.28 (asked x5.00)",
+   "error": null,
+   "seconds": 35.5
+  },
+  {
+   "gui": "tem300",
+   "placement": [
+    40,
+    20
+   ],
+   "layout": "random",
+   "layout_seed": 202800,
+   "level": 2,
+   "task": "change_beam_diameter",
+   "arg": 2.0,
+   "ok": true,
+   "note": "beam size x1.88 (asked x2.00)",
+   "error": null,
+   "seconds": 23.2
+  },
+  {
+   "gui": "tem300",
+   "placement": [
+    40,
+    20
+   ],
+   "layout": "random",
+   "layout_seed": 202800,
+   "level": 2,
+   "task": "maximize_focus",
+   "arg": null,
+   "ok": true,
+   "note": "defocus 2003 -> 13 nm (needed < 300)",
+   "error": null,
+   "seconds": 126.1
+  },
+  {
+   "gui": "tem300",
+   "placement": [
+    40,
+    20
+   ],
+   "layout": "random",
+   "layout_seed": 202800,
+   "level": 2,
+   "task": "store_image",
+   "arg": null,
+   "ok": true,
+   "note": "scope_HT300kV_X0.346um_Y0.200um.png (HT 300.0 kV, stage 0.346, 0.200 um)",
+   "error": null,
+   "seconds": 14.0
+  },
+  {
+   "gui": "tem300",
+   "placement": [
+    40,
+    20
+   ],
+   "layout": "random",
+   "layout_seed": 202800,
+   "level": 2,
+   "task": "run_api_sequence",
+   "arg": [
+    "m.vacuum.column_valves.open()",
+    "m.optics.magnification.value = 120000",
+    "m.optics.defocus += 7.2e-07",
+    "m.acquisition.acquire_camera_image(CameraType.BM_CETA, 1024, 0.5)"
+   ],
+   "ok": true,
+   "note": "valve open; mag 120000 (asked 120000); defocus 750 nm (asked 730); images 2 -> 3",
+   "error": null,
+   "seconds": 111.8
+  },
+  {
+   "gui": "tem300",
+   "placement": [
+    -260,
+    60
+   ],
+   "layout": "random",
+   "layout_seed": 202801,
+   "level": 2,
+   "task": "parse_gui",
+   "arg": null,
+   "ok": 0.9237,
+   "note": "F1 0.95 (P 1.00, R 0.90), type 1.00, label 0.93",
+   "error": null,
+   "parse": {
+    "precision": 1.0,
+    "recall": 0.9,
+    "f1": 0.9473684210526316,
+    "type_acc": 1.0,
+    "label_acc": 0.925,
+    "n_pred": 45,
+    "n_true": 50,
+    "score": 0.9236842105263158
+   },
+   "seconds": 3.2
+  },
+  {
+   "gui": "tem300",
+   "placement": [
+    -260,
+    60
+   ],
+   "layout": "random",
+   "layout_seed": 202801,
+   "level": 2,
+   "task": "open_gun_valve",
+   "arg": null,
+   "ok": true,
+   "note": "valve open",
+   "error": null,
+   "seconds": 19.7
+  },
+  {
+   "gui": "tem300",
+   "placement": [
+    -260,
+    60
+   ],
+   "layout": "random",
+   "layout_seed": 202801,
+   "level": 2,
+   "task": "acquire_image",
+   "arg": null,
+   "ok": true,
+   "note": "gallery 0 -> 1",
+   "error": null,
+   "seconds": 13.2
+  },
+  {
+   "gui": "tem300",
+   "placement": [
+    -260,
+    60
+   ],
+   "layout": "random",
+   "layout_seed": 202801,
+   "level": 2,
+   "task": "find_feature",
+   "arg": null,
+   "ok": true,
+   "note": "feature in view",
+   "error": null,
+   "seconds": 5.4
+  },
+  {
+   "gui": "tem300",
+   "placement": [
+    -260,
+    60
+   ],
+   "layout": "random",
+   "layout_seed": 202801,
+   "level": 2,
+   "task": "change_magnification",
+   "arg": 3.0,
+   "ok": true,
+   "note": "magnification x3.33 (asked x3.00)",
+   "error": null,
+   "seconds": 36.0
+  },
+  {
+   "gui": "tem300",
+   "placement": [
+    -260,
+    60
+   ],
+   "layout": "random",
+   "layout_seed": 202801,
+   "level": 2,
+   "task": "change_beam_diameter",
+   "arg": 2.0,
+   "ok": true,
+   "note": "beam size x2.21 (asked x2.00)",
+   "error": null,
+   "seconds": 22.2
+  },
+  {
+   "gui": "tem300",
+   "placement": [
+    -260,
+    60
+   ],
+   "layout": "random",
+   "layout_seed": 202801,
+   "level": 2,
+   "task": "maximize_focus",
+   "arg": null,
+   "ok": true,
+   "note": "defocus 2003 -> 137 nm (needed < 300)",
+   "error": null,
+   "seconds": 100.9
+  },
+  {
+   "gui": "tem300",
+   "placement": [
+    -260,
+    60
+   ],
+   "layout": "random",
+   "layout_seed": 202801,
+   "level": 2,
+   "task": "store_image",
+   "arg": null,
+   "ok": true,
+   "note": "scope_HT300kV_X0.346um_Y0.200um.png (HT 300.0 kV, stage 0.346, 0.200 um)",
+   "error": null,
+   "seconds": 16.6
+  },
+  {
+   "gui": "tem300",
+   "placement": [
+    -260,
+    60
+   ],
+   "layout": "random",
+   "layout_seed": 202801,
+   "level": 2,
+   "task": "run_api_sequence",
+   "arg": [
+    "m.specimen.stage.relative_move(StagePosition(x=4e-07, y=-3e-07))",
+    "m.optics.defocus += 7.5e-07",
+    "m.acquisition.acquire_camera_image(CameraType.BM_CETA, 1024, 0.5)"
+   ],
+   "ok": true,
+   "note": "stage 0.75, -0.10 um (asked 0.75, -0.10); defocus 940 nm (asked 890); images 2 -> 3",
+   "error": null,
+   "seconds": 76.7
+  },
+  {
+   "gui": "tem200",
+   "placement": [
+    40,
+    20
+   ],
+   "layout": "random",
+   "layout_seed": 202810,
+   "level": 2,
+   "task": "parse_gui",
+   "arg": null,
+   "ok": 0.963,
+   "note": "F1 0.99 (P 1.00, R 0.98), type 0.94, label 0.98",
+   "error": null,
+   "parse": {
+    "precision": 1.0,
+    "recall": 0.9803921568627451,
+    "f1": 0.99009900990099,
+    "type_acc": 0.94,
+    "label_acc": 0.9777777777777777,
+    "n_pred": 50,
+    "n_true": 51,
+    "score": 0.9629629629629628
+   },
+   "seconds": 2.4
+  },
+  {
+   "gui": "tem200",
+   "placement": [
+    40,
+    20
+   ],
+   "layout": "random",
+   "layout_seed": 202810,
+   "level": 2,
+   "task": "open_gun_valve",
+   "arg": null,
+   "ok": true,
+   "note": "valve open",
+   "error": null,
+   "seconds": 19.7
+  },
+  {
+   "gui": "tem200",
+   "placement": [
+    40,
+    20
+   ],
+   "layout": "random",
+   "layout_seed": 202810,
+   "level": 2,
+   "task": "acquire_image",
+   "arg": null,
+   "ok": true,
+   "note": "gallery 0 -> 1",
+   "error": null,
+   "seconds": 15.9
+  },
+  {
+   "gui": "tem200",
+   "placement": [
+    40,
+    20
+   ],
+   "layout": "random",
+   "layout_seed": 202810,
+   "level": 2,
+   "task": "find_feature",
+   "arg": null,
+   "ok": true,
+   "note": "feature in view",
+   "error": null,
+   "seconds": 5.2
+  },
+  {
+   "gui": "tem200",
+   "placement": [
+    40,
+    20
+   ],
+   "layout": "random",
+   "layout_seed": 202810,
+   "level": 2,
+   "task": "change_magnification",
+   "arg": 3.0,
+   "ok": true,
+   "note": "magnification x3.32 (asked x3.00)",
+   "error": null,
+   "seconds": 34.2
+  },
+  {
+   "gui": "tem200",
+   "placement": [
+    40,
+    20
+   ],
+   "layout": "random",
+   "layout_seed": 202810,
+   "level": 2,
+   "task": "change_beam_diameter",
+   "arg": 0.5,
+   "ok": true,
+   "note": "beam size x0.44 (asked x0.50)",
+   "error": null,
+   "seconds": 25.3
+  },
+  {
+   "gui": "tem200",
+   "placement": [
+    40,
+    20
+   ],
+   "layout": "random",
+   "layout_seed": 202810,
+   "level": 2,
+   "task": "maximize_focus",
+   "arg": null,
+   "ok": true,
+   "note": "defocus 2003 -> 137 nm (needed < 300)",
+   "error": null,
+   "seconds": 94.9
+  },
+  {
+   "gui": "tem200",
+   "placement": [
+    40,
+    20
+   ],
+   "layout": "random",
+   "layout_seed": 202810,
+   "level": 2,
+   "task": "store_image",
+   "arg": null,
+   "ok": true,
+   "note": "scope_HT200kV_X0.346um_Y0.200um.png (HT 200.0 kV, stage 0.346, 0.200 um)",
+   "error": null,
+   "seconds": 14.2
+  },
+  {
+   "gui": "tem200",
+   "placement": [
+    40,
+    20
+   ],
+   "layout": "random",
+   "layout_seed": 202810,
+   "level": 2,
+   "task": "run_api_sequence",
+   "arg": [
+    "m.vacuum.column_valves.open()",
+    "m.optics.magnification.value = 58001",
+    "m.specimen.stage.relative_move(StagePosition(x=-5e-07, y=-6e-07))",
+    "m.acquisition.acquire_camera_image(CameraType.BM_CETA, 1024, 0.5)"
+   ],
+   "ok": true,
+   "note": "valve open; mag 58001.7 (asked 58001.7); stage -0.15, -0.40 um (asked -0.15, -0.40); images 2 -> 3",
+   "error": null,
+   "seconds": 83.5
+  },
+  {
+   "gui": "tem200",
+   "placement": [
+    -260,
+    60
+   ],
+   "layout": "random",
+   "layout_seed": 202811,
+   "level": 2,
+   "task": "parse_gui",
+   "arg": null,
+   "ok": 0.9346,
+   "note": "F1 0.96 (P 1.00, R 0.93), type 1.00, label 0.91",
+   "error": null,
+   "parse": {
+    "precision": 1.0,
+    "recall": 0.9318181818181818,
+    "f1": 0.9647058823529412,
+    "type_acc": 1.0,
+    "label_acc": 0.90625,
+    "n_pred": 41,
+    "n_true": 44,
+    "score": 0.9345588235294118
+   },
+   "seconds": 3.0
+  },
+  {
+   "gui": "tem200",
+   "placement": [
+    -260,
+    60
+   ],
+   "layout": "random",
+   "layout_seed": 202811,
+   "level": 2,
+   "task": "open_gun_valve",
+   "arg": null,
+   "ok": true,
+   "note": "valve open",
+   "error": null,
+   "seconds": 20.4
+  },
+  {
+   "gui": "tem200",
+   "placement": [
+    -260,
+    60
+   ],
+   "layout": "random",
+   "layout_seed": 202811,
+   "level": 2,
+   "task": "acquire_image",
+   "arg": null,
+   "ok": true,
+   "note": "gallery 0 -> 1",
+   "error": null,
+   "seconds": 22.1
+  },
+  {
+   "gui": "tem200",
+   "placement": [
+    -260,
+    60
+   ],
+   "layout": "random",
+   "layout_seed": 202811,
+   "level": 2,
+   "task": "find_feature",
+   "arg": null,
+   "ok": true,
+   "note": "feature in view",
+   "error": null,
+   "seconds": 5.4
+  },
+  {
+   "gui": "tem200",
+   "placement": [
+    -260,
+    60
+   ],
+   "layout": "random",
+   "layout_seed": 202811,
+   "level": 2,
+   "task": "change_magnification",
+   "arg": 5.0,
+   "ok": true,
+   "note": "magnification x5.33 (asked x5.00)",
+   "error": null,
+   "seconds": 39.5
+  },
+  {
+   "gui": "tem200",
+   "placement": [
+    -260,
+    60
+   ],
+   "layout": "random",
+   "layout_seed": 202811,
+   "level": 2,
+   "task": "change_beam_diameter",
+   "arg": 0.5,
+   "ok": true,
+   "note": "beam size x0.52 (asked x0.50)",
+   "error": null,
+   "seconds": 23.1
+  },
+  {
+   "gui": "tem200",
+   "placement": [
+    -260,
+    60
+   ],
+   "layout": "random",
+   "layout_seed": 202811,
+   "level": 2,
+   "task": "maximize_focus",
+   "arg": null,
+   "ok": false,
+   "note": "defocus 2003 -> 4667 nm (needed < 300)",
+   "error": null,
+   "seconds": 156.6
+  },
+  {
+   "gui": "tem200",
+   "placement": [
+    -260,
+    60
+   ],
+   "layout": "random",
+   "layout_seed": 202811,
+   "level": 2,
+   "task": "store_image",
+   "arg": null,
+   "ok": true,
+   "note": "scope_HT200kV_X0.346um_Y0.200um.png (HT 200.0 kV, stage 0.346, 0.200 um)",
+   "error": null,
+   "seconds": 16.3
+  },
+  {
+   "gui": "tem200",
+   "placement": [
+    -260,
+    60
+   ],
+   "layout": "random",
+   "layout_seed": 202811,
+   "level": 2,
+   "task": "run_api_sequence",
+   "arg": [
+    "m.optics.magnification.value = 243976",
+    "m.optics.defocus += -4e-07",
+    "m.acquisition.acquire_camera_image(CameraType.BM_CETA, 1024, 0.5)"
+   ],
+   "ok": true,
+   "note": "mag 243977 (asked 243977); defocus 4270 nm (asked 4270); images 2 -> 3",
+   "error": null,
+   "seconds": 92.6
+  },
+  {
+   "gui": "sem",
+   "placement": [
+    40,
+    20
+   ],
+   "layout": "random",
+   "layout_seed": 202820,
+   "level": 2,
+   "task": "parse_gui",
+   "arg": null,
+   "ok": 0.9298,
+   "note": "F1 0.95 (P 1.00, R 0.90), type 0.94, label 1.00",
+   "error": null,
+   "parse": {
+    "precision": 1.0,
+    "recall": 0.9,
+    "f1": 0.9473684210526316,
+    "type_acc": 0.9444444444444444,
+    "label_acc": 1.0,
+    "n_pred": 18,
+    "n_true": 20,
+    "score": 0.9298245614035089
+   },
+   "seconds": 1.6
+  },
+  {
+   "gui": "sem",
+   "placement": [
+    40,
+    20
+   ],
+   "layout": "random",
+   "layout_seed": 202820,
+   "level": 2,
+   "task": "open_gun_valve",
+   "arg": null,
+   "ok": true,
+   "note": "valve open",
+   "error": null,
+   "seconds": 16.9
+  },
+  {
+   "gui": "sem",
+   "placement": [
+    40,
+    20
+   ],
+   "layout": "random",
+   "layout_seed": 202820,
+   "level": 2,
+   "task": "acquire_image",
+   "arg": null,
+   "ok": true,
+   "note": "gallery 24 -> 25",
+   "error": null,
+   "seconds": 9.4
+  },
+  {
+   "gui": "sem",
+   "placement": [
+    40,
+    20
+   ],
+   "layout": "random",
+   "layout_seed": 202820,
+   "level": 2,
+   "task": "find_feature",
+   "arg": null,
+   "ok": true,
+   "note": "feature in view",
+   "error": null,
+   "seconds": 36.7
+  },
+  {
+   "gui": "sem",
+   "placement": [
+    40,
+    20
+   ],
+   "layout": "random",
+   "layout_seed": 202820,
+   "level": 2,
+   "task": "change_magnification",
+   "arg": 0.5,
+   "ok": true,
+   "note": "magnification x0.50 (asked x0.50)",
+   "error": null,
+   "seconds": 6.8
+  },
+  {
+   "gui": "sem",
+   "placement": [
+    40,
+    20
+   ],
+   "layout": "random",
+   "layout_seed": 202820,
+   "level": 2,
+   "task": "maximize_focus",
+   "arg": null,
+   "ok": true,
+   "note": "defocus 40077 -> 142 nm (needed < 5000)",
+   "error": null,
+   "seconds": 63.0
+  },
+  {
+   "gui": "sem",
+   "placement": [
+    40,
+    20
+   ],
+   "layout": "random",
+   "layout_seed": 202820,
+   "level": 2,
+   "task": "store_image",
+   "arg": null,
+   "ok": true,
+   "note": "scope_HT5kV_X65020.000um_Y65024.000um.png (HT 5.0 kV, stage 65020.000, 65024.000 um)",
+   "error": null,
+   "seconds": 5.4
+  },
+  {
+   "gui": "sem",
+   "placement": [
+    40,
+    20
+   ],
+   "layout": "random",
+   "layout_seed": 202820,
+   "level": 2,
+   "task": "run_api_sequence",
+   "arg": [
+    "sem.Set(\"AP_MAG\", \"20000\")",
+    "sem.Set(\"DP_COLUMN_CHAMBER_VALVE\", 1)",
+    "sem.Grab(0, 0, 1024, 768, 0, \"image.tif\")"
+   ],
+   "ok": true,
+   "note": "mag 20000 (asked 20000); valve open; images 25 -> 26",
+   "error": null,
+   "seconds": 43.3
+  },
+  {
+   "gui": "sem",
+   "placement": [
+    -260,
+    60
+   ],
+   "layout": "random",
+   "layout_seed": 202821,
+   "level": 2,
+   "task": "parse_gui",
+   "arg": null,
+   "ok": 0.9554,
+   "note": "F1 0.98 (P 1.00, R 0.96), type 1.00, label 0.93",
+   "error": null,
+   "parse": {
+    "precision": 1.0,
+    "recall": 0.96,
+    "f1": 0.9795918367346939,
+    "type_acc": 1.0,
+    "label_acc": 0.9259259259259259,
+    "n_pred": 48,
+    "n_true": 50,
+    "score": 0.9554043839758126
+   },
+   "seconds": 3.0
+  },
+  {
+   "gui": "sem",
+   "placement": [
+    -260,
+    60
+   ],
+   "layout": "random",
+   "layout_seed": 202821,
+   "level": 2,
+   "task": "open_gun_valve",
+   "arg": null,
+   "ok": true,
+   "note": "valve open",
+   "error": null,
+   "seconds": 16.8
+  },
+  {
+   "gui": "sem",
+   "placement": [
+    -260,
+    60
+   ],
+   "layout": "random",
+   "layout_seed": 202821,
+   "level": 2,
+   "task": "acquire_image",
+   "arg": null,
+   "ok": true,
+   "note": "gallery 24 -> 25",
+   "error": null,
+   "seconds": 9.5
+  },
+  {
+   "gui": "sem",
+   "placement": [
+    -260,
+    60
+   ],
+   "layout": "random",
+   "layout_seed": 202821,
+   "level": 2,
+   "task": "find_feature",
+   "arg": null,
+   "ok": true,
+   "note": "feature in view",
+   "error": null,
+   "seconds": 38.1
+  },
+  {
+   "gui": "sem",
+   "placement": [
+    -260,
+    60
+   ],
+   "layout": "random",
+   "layout_seed": 202821,
+   "level": 2,
+   "task": "change_magnification",
+   "arg": 5.0,
+   "ok": true,
+   "note": "magnification x5.00 (asked x5.00)",
+   "error": null,
+   "seconds": 7.1
+  },
+  {
+   "gui": "sem",
+   "placement": [
+    -260,
+    60
+   ],
+   "layout": "random",
+   "layout_seed": 202821,
+   "level": 2,
+   "task": "maximize_focus",
+   "arg": null,
+   "ok": true,
+   "note": "defocus 40006 -> 123 nm (needed < 5000)",
+   "error": null,
+   "seconds": 60.7
+  },
+  {
+   "gui": "sem",
+   "placement": [
+    -260,
+    60
+   ],
+   "layout": "random",
+   "layout_seed": 202821,
+   "level": 2,
+   "task": "store_image",
+   "arg": null,
+   "ok": true,
+   "note": "scope_HT5kV_X65020.000um_Y65033.000um.png (HT 5.0 kV, stage 65020.000, 65033.000 um)",
+   "error": null,
+   "seconds": 5.4
+  },
+  {
+   "gui": "sem",
+   "placement": [
+    -260,
+    60
+   ],
+   "layout": "random",
+   "layout_seed": 202821,
+   "level": 2,
+   "task": "run_api_sequence",
+   "arg": [
+    "sem.Set(\"AP_MAG\", \"100000\")",
+    "sem.Set(\"DP_COLUMN_CHAMBER_VALVE\", 1)",
+    "sem.Grab(0, 0, 1024, 768, 0, \"image.tif\")"
+   ],
+   "ok": true,
+   "note": "mag 100000 (asked 100000); valve open; images 25 -> 26",
+   "error": null,
+   "seconds": 42.3
+  }
+ ]
+}

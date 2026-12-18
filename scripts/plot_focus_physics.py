@@ -1,7 +1,7 @@
 """Generate 3-panel publication-quality focus physics figure:
 (A) SEM incoherent SE imaging (sharpness peak at 0 µm),
 (B) TEM 300 kV Ceta coherent phase contrast at 36 kx (Fresnel-fringe minimum at 0 nm),
-(C) TEM 300 kV high-magnification (190 kx) envelope damping of 3x3 Laplacian vs strictly monotonic Tenengrad/RMS contrast.
+(C) TEM 300 kV high-magnification (190 kx) envelope damping of 3x3 Laplacian vs Tenengrad and intensity variation.
 """
 
 from __future__ import annotations
@@ -18,13 +18,13 @@ def norm01(x: np.ndarray) -> np.ndarray:
 
 
 def main() -> None:
-    sem_path = Path("runs/practice_explore/explore_summary.json")
-    tem36_path = Path("runs/physics_study/tem300_ceta_physics.json")
-    tem190_path = Path("runs/practice_l1_highmag/tem300_190kx_sweep.json")
+    sem_path = Path("results/focus/sem.json")
+    tem36_path = Path("results/focus/tem36.json")
+    tem190_path = Path("results/focus/tem190.json")
     out_dir = Path("results/figures")
     out_dir.mkdir(parents=True, exist_ok=True)
 
-    sem_data = json.loads(sem_path.read_text(encoding="utf-8"))["focus_sweeps"]["sem"]
+    sem_data = json.loads(sem_path.read_text(encoding="utf-8"))
     tem36 = json.loads(tem36_path.read_text(encoding="utf-8"))
     tem190 = json.loads(tem190_path.read_text(encoding="utf-8"))
 
@@ -83,9 +83,9 @@ def main() -> None:
     std190 = norm01(np.array([r["std"] for r in tem190]))
     ax3.axvspan(-300.0, 300.0, color="#10b981", alpha=0.14, label="Pass zone (|Δf| < 300 nm)")
     ax3.axvline(0.0, color="#059669", linestyle="--", linewidth=1.2)
-    ax3.plot(df_t190, ten190, "o-", color="#2563eb", lw=2.1, ms=4.5, label="Tenengrad (monotonic!)")
-    ax3.plot(df_t190, std190, "s--", color="#059669", lw=1.8, ms=4.0, label="RMS std (monotonic!)")
-    ax3.plot(df_t190, lap190, "^:", color="#dc2626", lw=1.9, ms=4.5, label="3×3 Laplacian (turns over >2 µm!)")
+    ax3.plot(df_t190, ten190, "o-", color="#2563eb", lw=2.1, ms=4.5, label="Tenengrad")
+    ax3.plot(df_t190, std190, "s--", color="#059669", lw=1.8, ms=4.0, label="Intensity standard deviation")
+    ax3.plot(df_t190, lap190, "^:", color="#dc2626", lw=1.9, ms=4.5, label="3×3 Laplacian variance")
     ax3.annotate(
         "Envelope turnover\n(fools 3×3 Laplacian)",
         xy=(3003, lap190[-1]),
@@ -94,7 +94,7 @@ def main() -> None:
         fontsize=8.0,
         color="#991b1b",
     )
-    ax3.set_title("(C) TEM 300 kV (190 kx) · Envelope Effect\nTenengrad + RMS Stay Monotonic to ±3 µm", fontsize=10.5, fontweight="bold")
+    ax3.set_title("(C) TEM 300 kV (190 kx) · Envelope Effect\nObserved sweep from −2 to +3 µm", fontsize=10.5, fontweight="bold")
     ax3.set_xlabel("True Defocus Δf (nm)", fontsize=9.5)
     ax3.set_ylabel("Normalized Contrast (0–1)", fontsize=9.5)
     ax3.grid(True, alpha=0.25)
